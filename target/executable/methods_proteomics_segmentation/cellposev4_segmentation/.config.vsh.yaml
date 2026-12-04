@@ -1,0 +1,376 @@
+name: "cellposev4_segmentation"
+namespace: "methods_proteomics_segmentation"
+version: "build_main"
+argument_groups:
+- name: "Arguments"
+  arguments:
+  - type: "file"
+    name: "--input_image"
+    description: "Corrected image as numpy array in channel-y-x format. Required for\
+      \ image-derived segmentation methods."
+    info: null
+    must_exist: true
+    create_parent: true
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input_markers"
+    description: "Marker-name sidecar written by image correction (`{\"markers\":\
+      \ [...]}`), in\nchannel order. Required only when channels are selected by name.\n"
+    info: null
+    example:
+    - "corrected_markers.json"
+    must_exist: true
+    create_parent: true
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input_zarr"
+    description: "SpatialData Zarr store. Required for reference-label segmentation."
+    info: null
+    must_exist: true
+    create_parent: true
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--labels_key"
+    description: "SpatialData labels key to use for reference segmentation. If null,\
+      \ the first labels element is used."
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--image_key"
+    description: "SpatialData image element whose pixel grid the reference labels\
+      \ must\nmatch. If null, the first image, which is the same rule image correction\n\
+      uses. Only reference_segmentation reads it: it refuses labels whose\nshape or\
+      \ transform differ from the image's, because aggregation combines\nthe two pixel-by-pixel.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--nuclei_channel"
+    description: "Channel index used as nuclear marker when `--nuclear_markers` is\
+      \ not given."
+    info: null
+    default:
+    - 0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--nuclear_markers"
+    description: "Comma-separated nuclear/DNA marker names, for example `DNA_1,DNA_2`.\n\
+      Matched case-insensitively against `--input_markers`. Overrides\n`--nuclei_channel`.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--membrane_markers"
+    description: "Comma-separated membrane/cytoplasm marker names, for example\n`ECAD,CD45,PanCK`.\
+      \ Used only by methods that segment whole cells from a\nboundary channel (Cellpose,\
+      \ Cellpose-SAM); nuclear-only methods ignore it.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output_labels"
+    description: "Output segmentation label image as a numpy array."
+    info: null
+    example:
+    - "segmentation_labels.npy"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output_metadata"
+    description: "Optional JSON file describing the segmentation method, its parameters,\
+      \ and the resulting object count."
+    info: null
+    example:
+    - "segmentation_metadata.json"
+    must_exist: true
+    create_parent: true
+    required: false
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+  - type: "double"
+    name: "--diameter"
+    description: "Cell diameter in pixels. Images are rescaled so cells are ~30 px.\
+      \ Set to 0 to skip rescaling."
+    info: null
+    default:
+    - 30.0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "double"
+    name: "--flow_threshold"
+    description: "Flow error threshold. 0 skips the flow quality check for faster\
+      \ execution."
+    info: null
+    default:
+    - 0.0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "double"
+    name: "--cellprob_threshold"
+    description: "Cell probability threshold (network output ~-6 to 6). Lower to recover\
+      \ dimmer cells; raise to drop detections in dim regions."
+    info: null
+    default:
+    - 0.0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--niter"
+    description: "Number of iterations for dynamics. Lower values are faster but less\
+      \ accurate."
+    info: null
+    default:
+    - 10
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--min_size"
+    description: "Minimum number of pixels per mask. -1 skips small-mask removal."
+    info: null
+    default:
+    - -1
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "boolean"
+    name: "--resample"
+    description: "Whether to run dynamics at original image size. Disabling is faster."
+    info: null
+    default:
+    - false
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "python_script"
+  path: "script.py"
+  is_executable: true
+- type: "file"
+  path: "segmentation_utils.py"
+label: "Cellpose-SAM segmentation"
+summary: "Cell segmentation with Cellpose 4 and its SAM-backbone generalist model\
+  \ (cpsam)"
+description: "Cellpose 4 (cellpose>=4.0.0) with the built-in `cpsam` model, a Cellpose\n\
+  flow head on a Segment Anything encoder. It is trained to be robust to\nchannel\
+  \ order and imaging modality, and takes up to three input channels.\n\nPorted from\
+  \ the `cellposev4` component of\nopenproblems-bio/task_ist_preprocessing, keeping\
+  \ its speed-oriented defaults\n(`flow_threshold=0`, `niter=10`, `resample=false`;\
+  \ other settings use the\nCellpose defaults). The IST component\nsegments the first\
+  \ image channel. Here the input is [membrane, nuclear] when\n`--membrane_markers`\
+  \ is given, and the nuclear channel alone otherwise.\n\nThe `cpsam` weights are\
+  \ released under CC-BY-NC 4.0.\n"
+test_resources:
+- type: "python_script"
+  path: "test_segmentation.py"
+  is_executable: true
+- type: "file"
+  path: "isp_fixtures.py"
+info:
+  type: "method"
+  subtype: "segmentation"
+  type_info:
+    label: "Proteomics segmentation"
+    summary: "Segment cells from corrected spatial proteomics images"
+    description: "Produces a cell label image from corrected multichannel protein\
+      \ images or from reference labels stored in a SpatialData object.\nThe API is\
+      \ intentionally shared by multiple segmentation methods so that benchmark workflows\
+      \ can swap methods while preserving standardized outputs.\n\nOnly the arguments\
+      \ every method understands live here. Method-specific\nhyperparameters are declared\
+      \ in each component's own config.\n\nImage-derived methods choose their input\
+      \ channels in one of two ways.\nIf `--nuclear_markers` (and, for methods that\
+      \ use a cell-boundary channel,\n`--membrane_markers`) are given together with\
+      \ `--input_markers`, the named\nmarkers are looked up in the marker list. When\
+      \ several markers are named,\neach is rescaled to its 1st-99.8th percentile\
+      \ range and the results are\nmax-projected into one channel. Otherwise `--nuclei_channel`\
+      \ selects the\nnuclear channel by index.\n"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+repositories:
+- type: "github"
+  name: "openproblems"
+  repo: "openproblems-bio/openproblems"
+  tag: "build/main"
+license: "MIT"
+references:
+  doi:
+  - "10.1101/2025.04.28.651001"
+  - "10.1038/s41592-020-01018-x"
+links:
+  repository: "https://github.com/mouseland/cellpose"
+  docker_registry: "ghcr.io"
+  documentation: "https://cellpose.readthedocs.io/en/latest/"
+runners:
+- type: "executable"
+  id: "executable"
+  docker_setup_strategy: "ifneedbepullelsecachedbuild"
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    label:
+    - "midtime"
+    - "midcpu"
+    - "highmem"
+    - "gpuhighmem"
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      lowmem: "memory = 20.Gb"
+      midmem: "memory = 50.Gb"
+      highmem: "memory = 100.Gb"
+      lowcpu: "cpus = 5"
+      midcpu: "cpus = 15"
+      highcpu: "cpus = 30"
+      lowtime: "time = 1.h"
+      midtime: "time = 4.h"
+      hightime: "time = 8.h"
+      veryhightime: "time = 24.h"
+  debug: false
+  container: "docker"
+engines:
+- type: "docker"
+  id: "docker"
+  image: "openproblems/base_pytorch_nvidia:1"
+  namespace_separator: "/"
+  setup:
+  - type: "python"
+    user: false
+    pypi:
+    - "cellpose>=4.0.0"
+    - "scikit-image"
+    upgrade: true
+  - type: "python"
+    user: false
+    script:
+    - "from cellpose.models import CellposeModel; model = CellposeModel()"
+    upgrade: true
+  entrypoint: []
+  cmd: null
+- type: "native"
+  id: "native"
+build_info:
+  config: "src/methods_proteomics_segmentation/cellposev4_segmentation/config.vsh.yaml"
+  runner: "executable"
+  engine: "docker|native"
+  output: "target/executable/methods_proteomics_segmentation/cellposev4_segmentation"
+  executable: "target/executable/methods_proteomics_segmentation/cellposev4_segmentation/cellposev4_segmentation"
+  viash_version: "0.9.7"
+  git_commit: "1a974e3b87ba57b584cea5049486dc3fa40ca67e"
+  git_remote: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
+package_config:
+  name: "task_spatial_proteomics_preprocessing"
+  version: "build_main"
+  label: "Spatial Proteomics Preprocessing"
+  summary: "Benchmarking preprocessing workflows that turn multiplexed protein images\
+    \ into cell-by-protein matrices."
+  description: "Imaging-based spatial proteomics platforms - CyCIF, CODEX, MIBI, IMC\
+    \ - produce\nmultiplexed images in which each channel is an antibody-stained protein\
+    \ marker.\nTurning those images into cell-level protein profiles takes a chain\
+    \ of\npreprocessing choices: correcting the image, segmenting cells, aggregating\n\
+    pixel intensities per cell, applying quality control, and normalizing. Each\n\
+    choice changes the cell-by-protein matrix that every downstream analysis is\n\
+    built on, there is no established consensus on which to make, and the effect\n\
+    of any single one is rarely reported in isolation.\n\nThis task benchmarks those\
+    \ steps as interchangeable modules. The input is a\nSpatialData Zarr store holding\
+    \ a multichannel image and, optionally, reference\nsegmentation labels. The output\
+    \ is a standardized cell-by-protein AnnData\nobject together with preprocessing\
+    \ quality metrics. Methods within a module\nshare an argument contract, so a run\
+    \ can swap one module while holding the\nrest fixed.\n\nThe metrics are deliberately\
+    \ reference-free wherever possible: they score a\nresult against properties the\
+    \ data must satisfy if preprocessing is correct -\nevery segmented object should\
+    \ contain nuclear signal, nuclear stains repeated\nacross imaging cycles are the\
+    \ same physical nuclei and must agree within a\ncell, markers confined to incompatible\
+    \ lineages should rarely be co-positive,\nand expression should not be explained\
+    \ by how large a cell happened to be.\nThis matters because ground-truth segmentation\
+    \ masks are unavailable for most\nreal datasets, including the public exemplar\
+    \ this task is developed against.\n\nThe task stops at preprocessing. Cell-type\
+    \ annotation and biological\ninterpretation are treated as downstream consumers\
+    \ of the output rather than\nas benchmarked steps.\n\nThe metric implementations\
+    \ live in the `sprotmetrics` package\n(https://github.com/theislab/sprotmetrics);\
+    \ the components here are the Viash\ncontracts around them.\n"
+  info:
+    image: "thumbnail.svg"
+  repositories:
+  - type: "github"
+    name: "openproblems"
+    repo: "openproblems-bio/openproblems"
+    tag: "build/main"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".runners[.type == \"nextflow\"].config.labels := { lowmem : \"memory = 20.Gb\"\
+    , midmem : \"memory = 50.Gb\", highmem : \"memory = 100.Gb\", lowcpu : \"cpus\
+    \ = 5\", midcpu : \"cpus = 15\", highcpu : \"cpus = 30\", lowtime : \"time = 1.h\"\
+    , midtime : \"time = 4.h\", hightime : \"time = 8.h\", veryhightime : \"time =\
+    \ 24.h\" }\n"
+  authors:
+  - name: "Julius Stein"
+    roles:
+    - "author"
+    info:
+      github: "juliusstein77"
+  - name: "Sergio Marco Salas"
+    roles:
+    - "author"
+    - "maintainer"
+    info:
+      github: "sergiomarco25"
+  keywords:
+  - "single-cell"
+  - "openproblems"
+  - "benchmark"
+  - "spatial proteomics"
+  - "multiplexed imaging"
+  - "preprocessing"
+  license: "MIT"
+  organization: "openproblems-bio"
+  references:
+    doi:
+    - "10.1038/s41592-021-01308-y"
+  links:
+    repository: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
+    docker_registry: "ghcr.io"
+    issue_tracker: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/issues"

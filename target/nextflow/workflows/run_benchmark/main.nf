@@ -3211,10 +3211,15 @@ meta = [
         {
           "type" : "string",
           "name" : "--segmentation_methods",
-          "description" : "`reference_segmentation` is not a default because it needs a `Labels`\nelement, which the exemplar this task is developed against does not\nhave. Add it when running on a dataset that ships reference masks.\n",
+          "description" : "`reference_segmentation` is not a default because it needs a `Labels`\nelement, which the exemplar this task is developed against does not\nhave. Add it when running on a dataset that ships reference masks.\nThe deep-learning methods (`cellpose_segmentation`,\n`cellposev4_segmentation`, `stardist_segmentation`) run on CPU when no\nGPU is available, which is slow on whole-slide images.\n",
           "default" : [
             "basic_threshold_segmentation",
-            "watershed_expand_segmentation"
+            "watershed_expand_segmentation",
+            "watershed_txsim_segmentation",
+            "binning_segmentation",
+            "cellpose_segmentation",
+            "cellposev4_segmentation",
+            "stardist_segmentation"
           ],
           "required" : false,
           "direction" : "input",
@@ -3258,6 +3263,30 @@ meta = [
           "required" : false,
           "direction" : "input",
           "multiple" : true,
+          "multiple_sep" : ";"
+        }
+      ]
+    },
+    {
+      "name" : "Segmentation channels",
+      "description" : "Which image channels the image-derived segmentation methods read. Left\nunset, they use channel 0 as the nuclear channel and no membrane channel.\n",
+      "arguments" : [
+        {
+          "type" : "string",
+          "name" : "--segmentation_nuclear_markers",
+          "description" : "Comma-separated nuclear/DNA marker names to segment from, for example\n`DNA_1`. Several names are max-projected after percentile scaling.\nKept separate from `--nuclear_markers`, which configures the metrics\nand usually lists every DNA cycle, so setting that one does not\nsilently change what the baseline segments.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--membrane_markers",
+          "description" : "Comma-separated membrane/cytoplasm marker names, for example\n`ECAD,CD45`. Used by the Cellpose methods for whole-cell masks;\nnuclear-only methods ignore it.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
           "multiple_sep" : ";"
         }
       ]
@@ -3334,7 +3363,7 @@ meta = [
   "info" : {
     "label" : "Spatial proteomics preprocessing benchmark",
     "summary" : "End-to-end benchmark workflow for spatial proteomics preprocessing",
-    "description" : "Runs the preprocessing chain\n\n  SpatialData zarr -> image correction -> segmentation -> protein\n  aggregation -> QC -> normalization -> metrics\n\nonce per method combination, and collects every metric value into a single\nscore file alongside the method and metric configs needed to interpret it.\n\nWhich combinations are run is controlled by the method-selection arguments\nrather than by editing the workflow. `--default_methods` names one method\nper step; a method that is not a default is run only in combination with the\ndefaults, so the run varies one step at a time instead of taking the full\ncross-product. With the shipped defaults that is 10 chains rather than the\n162 a cross-product would give, and each non-baseline chain differs from the\nbaseline in exactly one step, which is what makes a difference in a metric\nattributable.\n\nPer-method parameters are not workflow arguments. They come from the\ncomponent defaults, or from `--method_parameters_yaml`, which can also sweep\none parameter across values.\n"
+    "description" : "Runs the preprocessing chain\n\n  SpatialData zarr -> image correction -> segmentation -> protein\n  aggregation -> QC -> normalization -> metrics\n\nonce per method combination, and collects every metric value into a single\nscore file alongside the method and metric configs needed to interpret it.\n\nWhich combinations are run is controlled by the method-selection arguments\nrather than by editing the workflow. `--default_methods` names one method\nper step; a method that is not a default is run only in combination with the\ndefaults, so the run varies one step at a time instead of taking the full\ncross-product. With the shipped defaults that is 15 chains rather than the\n567 a cross-product would give, and each non-baseline chain differs from the\nbaseline in exactly one step, which is what makes a difference in a metric\nattributable.\n\nPer-method parameters are not workflow arguments. They come from the\ncomponent defaults, or from `--method_parameters_yaml`, which can also sweep\none parameter across values.\n"
   },
   "status" : "enabled",
   "scope" : {
@@ -3382,6 +3411,36 @@ meta = [
     },
     {
       "name" : "methods_proteomics_segmentation/reference_segmentation",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods_proteomics_segmentation/watershed_txsim_segmentation",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods_proteomics_segmentation/binning_segmentation",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods_proteomics_segmentation/cellpose_segmentation",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods_proteomics_segmentation/cellposev4_segmentation",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods_proteomics_segmentation/stardist_segmentation",
       "repository" : {
         "type" : "local"
       }
@@ -3533,7 +3592,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
+    "git_commit" : "1a974e3b87ba57b584cea5049486dc3fa40ca67e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3613,6 +3672,11 @@ include { flatfield_image_correction } from "${meta.resources_dir}/../../../next
 include { basic_threshold_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/basic_threshold_segmentation/main.nf"
 include { watershed_expand_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/watershed_expand_segmentation/main.nf"
 include { reference_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/reference_segmentation/main.nf"
+include { watershed_txsim_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/watershed_txsim_segmentation/main.nf"
+include { binning_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/binning_segmentation/main.nf"
+include { cellpose_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/cellpose_segmentation/main.nf"
+include { cellposev4_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/cellposev4_segmentation/main.nf"
+include { stardist_segmentation } from "${meta.resources_dir}/../../../nextflow/methods_proteomics_segmentation/stardist_segmentation/main.nf"
 include { mean_intensity_aggregation } from "${meta.resources_dir}/../../../nextflow/methods_protein_aggregation/mean_intensity_aggregation/main.nf"
 include { sum_intensity_aggregation } from "${meta.resources_dir}/../../../nextflow/methods_protein_aggregation/sum_intensity_aggregation/main.nf"
 include { median_intensity_aggregation } from "${meta.resources_dir}/../../../nextflow/methods_protein_aggregation/median_intensity_aggregation/main.nf"
@@ -3734,6 +3798,11 @@ workflow run_wf {
   segm_methods = [
     basic_threshold_segmentation,
     watershed_expand_segmentation,
+    watershed_txsim_segmentation,
+    binning_segmentation,
+    cellpose_segmentation,
+    cellposev4_segmentation,
+    stardist_segmentation,
     reference_segmentation
   ]
 
@@ -3759,6 +3828,14 @@ workflow run_wf {
           }
         } else {
           args.input_image = state.output_image
+          // marker names let methods pick channels by name, not index
+          args.input_markers = state.output_markers
+          if (state.segmentation_nuclear_markers) {
+            args.nuclear_markers = state.segmentation_nuclear_markers
+          }
+          if (state.membrane_markers) {
+            args.membrane_markers = state.membrane_markers
+          }
         }
         args + state.current_method_args
       },

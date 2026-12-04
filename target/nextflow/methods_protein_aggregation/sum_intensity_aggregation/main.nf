@@ -3227,7 +3227,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_protein_aggregation/sum_intensity_aggregation",
     "viash_version" : "0.9.7",
-    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
+    "git_commit" : "1a974e3b87ba57b584cea5049486dc3fa40ca67e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {

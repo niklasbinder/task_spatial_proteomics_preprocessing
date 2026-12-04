@@ -452,9 +452,9 @@ RUN pip install --upgrade pip && \
   pip install --upgrade --no-cache-dir "numpy"
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_proteomics_segmentation reference_segmentation"
-LABEL org.opencontainers.image.created="2026-12-04T08:51:52Z"
+LABEL org.opencontainers.image.created="2026-12-04T10:49:10Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
+LABEL org.opencontainers.image.revision="1a974e3b87ba57b584cea5049486dc3fa40ca67e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -585,6 +585,13 @@ function ViashHelp {
   echo "        Corrected image as numpy array in channel-y-x format. Required for"
   echo "        image-derived segmentation methods."
   echo ""
+  echo "    --input_markers"
+  echo "        type: file, file must exist"
+  echo "        example: corrected_markers.json"
+  echo "        Marker-name sidecar written by image correction (\`{\"markers\": [...]}\`),"
+  echo "        in"
+  echo "        channel order. Required only when channels are selected by name."
+  echo ""
   echo "    --input_zarr"
   echo "        type: file, file must exist"
   echo "        SpatialData Zarr store. Required for reference-label segmentation."
@@ -605,43 +612,21 @@ function ViashHelp {
   echo "    --nuclei_channel"
   echo "        type: integer"
   echo "        default: 0"
-  echo "        Channel index used as nuclear marker for image-derived segmentation."
+  echo "        Channel index used as nuclear marker when \`--nuclear_markers\` is not"
+  echo "        given."
   echo ""
-  echo "    --threshold_method"
+  echo "    --nuclear_markers"
   echo "        type: string"
-  echo "        default: quantile"
-  echo "        Strategy used to threshold the nuclear channel. One of quantile or otsu."
+  echo "        Comma-separated nuclear/DNA marker names, for example \`DNA_1,DNA_2\`."
+  echo "        Matched case-insensitively against \`--input_markers\`. Overrides"
+  echo "        \`--nuclei_channel\`."
   echo ""
-  echo "    --threshold_quantile"
-  echo "        type: double"
-  echo "        default: 0.9"
-  echo "        Quantile used to threshold the nuclear channel."
-  echo ""
-  echo "    --min_area"
-  echo "        type: integer"
-  echo "        default: 30"
-  echo "        Minimum object size in pixels."
-  echo ""
-  echo "    --smoothing_sigma"
-  echo "        type: double"
-  echo "        default: 1.0"
-  echo "        Gaussian smoothing sigma used by watershed-based segmentation."
-  echo ""
-  echo "    --hole_area"
-  echo "        type: integer"
-  echo "        default: 64"
-  echo "        Maximum hole area removed from the nuclear foreground mask."
-  echo ""
-  echo "    --seed_min_distance"
-  echo "        type: integer"
-  echo "        default: 5"
-  echo "        Minimum distance between watershed seed points."
-  echo ""
-  echo "    --expansion_distance"
-  echo "        type: integer"
-  echo "        default: 5"
-  echo "        Pixel distance used to expand nuclear labels toward approximate cell"
-  echo "        regions."
+  echo "    --membrane_markers"
+  echo "        type: string"
+  echo "        Comma-separated membrane/cytoplasm marker names, for example"
+  echo "        \`ECAD,CD45,PanCK\`. Used only by methods that segment whole cells from a"
+  echo "        boundary channel (Cellpose, Cellpose-SAM); nuclear-only methods ignore"
+  echo "        it."
   echo ""
   echo "    --output_labels"
   echo "        type: file, required parameter, output, file must exist"
@@ -715,6 +700,17 @@ while [[ $# -gt 0 ]]; do
             VIASH_PAR_INPUT_IMAGE=$(ViashRemoveFlags "$1")
             shift 1
             ;;
+        --input_markers)
+            [ -n "$VIASH_PAR_INPUT_MARKERS" ] && ViashError Bad arguments for option \'--input_markers\': \'$VIASH_PAR_INPUT_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_INPUT_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --input_markers. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --input_markers=*)
+            [ -n "$VIASH_PAR_INPUT_MARKERS" ] && ViashError Bad arguments for option \'--input_markers=*\': \'$VIASH_PAR_INPUT_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_INPUT_MARKERS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
         --input_zarr)
             [ -n "$VIASH_PAR_INPUT_ZARR" ] && ViashError Bad arguments for option \'--input_zarr\': \'$VIASH_PAR_INPUT_ZARR\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_INPUT_ZARR="$2"
@@ -759,81 +755,26 @@ while [[ $# -gt 0 ]]; do
             VIASH_PAR_NUCLEI_CHANNEL=$(ViashRemoveFlags "$1")
             shift 1
             ;;
-        --threshold_method)
-            [ -n "$VIASH_PAR_THRESHOLD_METHOD" ] && ViashError Bad arguments for option \'--threshold_method\': \'$VIASH_PAR_THRESHOLD_METHOD\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_THRESHOLD_METHOD="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --threshold_method. Use "--help" to get more information on the parameters. && exit 1
+        --nuclear_markers)
+            [ -n "$VIASH_PAR_NUCLEAR_MARKERS" ] && ViashError Bad arguments for option \'--nuclear_markers\': \'$VIASH_PAR_NUCLEAR_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_NUCLEAR_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --nuclear_markers. Use "--help" to get more information on the parameters. && exit 1
             shift 2
             ;;
-        --threshold_method=*)
-            [ -n "$VIASH_PAR_THRESHOLD_METHOD" ] && ViashError Bad arguments for option \'--threshold_method=*\': \'$VIASH_PAR_THRESHOLD_METHOD\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_THRESHOLD_METHOD=$(ViashRemoveFlags "$1")
+        --nuclear_markers=*)
+            [ -n "$VIASH_PAR_NUCLEAR_MARKERS" ] && ViashError Bad arguments for option \'--nuclear_markers=*\': \'$VIASH_PAR_NUCLEAR_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_NUCLEAR_MARKERS=$(ViashRemoveFlags "$1")
             shift 1
             ;;
-        --threshold_quantile)
-            [ -n "$VIASH_PAR_THRESHOLD_QUANTILE" ] && ViashError Bad arguments for option \'--threshold_quantile\': \'$VIASH_PAR_THRESHOLD_QUANTILE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_THRESHOLD_QUANTILE="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --threshold_quantile. Use "--help" to get more information on the parameters. && exit 1
+        --membrane_markers)
+            [ -n "$VIASH_PAR_MEMBRANE_MARKERS" ] && ViashError Bad arguments for option \'--membrane_markers\': \'$VIASH_PAR_MEMBRANE_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MEMBRANE_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --membrane_markers. Use "--help" to get more information on the parameters. && exit 1
             shift 2
             ;;
-        --threshold_quantile=*)
-            [ -n "$VIASH_PAR_THRESHOLD_QUANTILE" ] && ViashError Bad arguments for option \'--threshold_quantile=*\': \'$VIASH_PAR_THRESHOLD_QUANTILE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_THRESHOLD_QUANTILE=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --min_area)
-            [ -n "$VIASH_PAR_MIN_AREA" ] && ViashError Bad arguments for option \'--min_area\': \'$VIASH_PAR_MIN_AREA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_MIN_AREA="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --min_area. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --min_area=*)
-            [ -n "$VIASH_PAR_MIN_AREA" ] && ViashError Bad arguments for option \'--min_area=*\': \'$VIASH_PAR_MIN_AREA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_MIN_AREA=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --smoothing_sigma)
-            [ -n "$VIASH_PAR_SMOOTHING_SIGMA" ] && ViashError Bad arguments for option \'--smoothing_sigma\': \'$VIASH_PAR_SMOOTHING_SIGMA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_SMOOTHING_SIGMA="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --smoothing_sigma. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --smoothing_sigma=*)
-            [ -n "$VIASH_PAR_SMOOTHING_SIGMA" ] && ViashError Bad arguments for option \'--smoothing_sigma=*\': \'$VIASH_PAR_SMOOTHING_SIGMA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_SMOOTHING_SIGMA=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --hole_area)
-            [ -n "$VIASH_PAR_HOLE_AREA" ] && ViashError Bad arguments for option \'--hole_area\': \'$VIASH_PAR_HOLE_AREA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_HOLE_AREA="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --hole_area. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --hole_area=*)
-            [ -n "$VIASH_PAR_HOLE_AREA" ] && ViashError Bad arguments for option \'--hole_area=*\': \'$VIASH_PAR_HOLE_AREA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_HOLE_AREA=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --seed_min_distance)
-            [ -n "$VIASH_PAR_SEED_MIN_DISTANCE" ] && ViashError Bad arguments for option \'--seed_min_distance\': \'$VIASH_PAR_SEED_MIN_DISTANCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_SEED_MIN_DISTANCE="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --seed_min_distance. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --seed_min_distance=*)
-            [ -n "$VIASH_PAR_SEED_MIN_DISTANCE" ] && ViashError Bad arguments for option \'--seed_min_distance=*\': \'$VIASH_PAR_SEED_MIN_DISTANCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_SEED_MIN_DISTANCE=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --expansion_distance)
-            [ -n "$VIASH_PAR_EXPANSION_DISTANCE" ] && ViashError Bad arguments for option \'--expansion_distance\': \'$VIASH_PAR_EXPANSION_DISTANCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_EXPANSION_DISTANCE="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --expansion_distance. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --expansion_distance=*)
-            [ -n "$VIASH_PAR_EXPANSION_DISTANCE" ] && ViashError Bad arguments for option \'--expansion_distance=*\': \'$VIASH_PAR_EXPANSION_DISTANCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_EXPANSION_DISTANCE=$(ViashRemoveFlags "$1")
+        --membrane_markers=*)
+            [ -n "$VIASH_PAR_MEMBRANE_MARKERS" ] && ViashError Bad arguments for option \'--membrane_markers=*\': \'$VIASH_PAR_MEMBRANE_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MEMBRANE_MARKERS=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --output_labels)
@@ -1063,31 +1004,14 @@ fi
 if [ -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then
   VIASH_PAR_NUCLEI_CHANNEL="0"
 fi
-if [ -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then
-  VIASH_PAR_THRESHOLD_METHOD="quantile"
-fi
-if [ -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then
-  VIASH_PAR_THRESHOLD_QUANTILE="0.9"
-fi
-if [ -z ${VIASH_PAR_MIN_AREA+x} ]; then
-  VIASH_PAR_MIN_AREA="30"
-fi
-if [ -z ${VIASH_PAR_SMOOTHING_SIGMA+x} ]; then
-  VIASH_PAR_SMOOTHING_SIGMA="1.0"
-fi
-if [ -z ${VIASH_PAR_HOLE_AREA+x} ]; then
-  VIASH_PAR_HOLE_AREA="64"
-fi
-if [ -z ${VIASH_PAR_SEED_MIN_DISTANCE+x} ]; then
-  VIASH_PAR_SEED_MIN_DISTANCE="5"
-fi
-if [ -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then
-  VIASH_PAR_EXPANSION_DISTANCE="5"
-fi
 
 # check whether required files exist
 if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ] && [ ! -e "$VIASH_PAR_INPUT_IMAGE" ]; then
   ViashError "Input file '$VIASH_PAR_INPUT_IMAGE' does not exist."
+  exit 1
+fi
+if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ] && [ ! -e "$VIASH_PAR_INPUT_MARKERS" ]; then
+  ViashError "Input file '$VIASH_PAR_INPUT_MARKERS' does not exist."
   exit 1
 fi
 if [ ! -z "$VIASH_PAR_INPUT_ZARR" ] && [ ! -e "$VIASH_PAR_INPUT_ZARR" ]; then
@@ -1099,42 +1023,6 @@ fi
 if [[ -n "$VIASH_PAR_NUCLEI_CHANNEL" ]]; then
   if ! [[ "$VIASH_PAR_NUCLEI_CHANNEL" =~ ^[-+]?[0-9]+$ ]]; then
     ViashError '--nuclei_channel' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_THRESHOLD_QUANTILE" ]]; then
-  if ! [[ "$VIASH_PAR_THRESHOLD_QUANTILE" =~ ^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$ ]]; then
-    ViashError '--threshold_quantile' has to be a double. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_MIN_AREA" ]]; then
-  if ! [[ "$VIASH_PAR_MIN_AREA" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--min_area' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_SMOOTHING_SIGMA" ]]; then
-  if ! [[ "$VIASH_PAR_SMOOTHING_SIGMA" =~ ^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$ ]]; then
-    ViashError '--smoothing_sigma' has to be a double. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_HOLE_AREA" ]]; then
-  if ! [[ "$VIASH_PAR_HOLE_AREA" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--hole_area' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_SEED_MIN_DISTANCE" ]]; then
-  if ! [[ "$VIASH_PAR_SEED_MIN_DISTANCE" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--seed_min_distance' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_EXPANSION_DISTANCE" ]]; then
-  if ! [[ "$VIASH_PAR_EXPANSION_DISTANCE" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--expansion_distance' has to be an integer. Use "--help" to get more information on the parameters.
     exit 1
   fi
 fi
@@ -1234,6 +1122,10 @@ if [[ "$VIASH_ENGINE_TYPE" == "docker" ]]; then
 if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ]; then
   VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_IMAGE")" )
   VIASH_PAR_INPUT_IMAGE=$(ViashDockerAutodetectMount "$VIASH_PAR_INPUT_IMAGE")
+fi
+if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ]; then
+  VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_MARKERS")" )
+  VIASH_PAR_INPUT_MARKERS=$(ViashDockerAutodetectMount "$VIASH_PAR_INPUT_MARKERS")
 fi
 if [ ! -z "$VIASH_PAR_INPUT_ZARR" ]; then
   VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_ZARR")" )
@@ -1371,17 +1263,13 @@ def run(par: dict):
 # The following code has been auto-generated by Viash.
 par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'input_markers': $( if [ ! -z ${VIASH_PAR_INPUT_MARKERS+x} ]; then echo "r'${VIASH_PAR_INPUT_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\'/\'\"\'\"r\'}'"; else echo None; fi ),
-  'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'min_area': $( if [ ! -z ${VIASH_PAR_MIN_AREA+x} ]; then echo "int(r'${VIASH_PAR_MIN_AREA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'smoothing_sigma': $( if [ ! -z ${VIASH_PAR_SMOOTHING_SIGMA+x} ]; then echo "float(r'${VIASH_PAR_SMOOTHING_SIGMA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'hole_area': $( if [ ! -z ${VIASH_PAR_HOLE_AREA+x} ]; then echo "int(r'${VIASH_PAR_HOLE_AREA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'seed_min_distance': $( if [ ! -z ${VIASH_PAR_SEED_MIN_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_SEED_MIN_DISTANCE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'expansion_distance': $( if [ ! -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_EXPANSION_DISTANCE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'nuclear_markers': $( if [ ! -z ${VIASH_PAR_NUCLEAR_MARKERS+x} ]; then echo "r'${VIASH_PAR_NUCLEAR_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'membrane_markers': $( if [ ! -z ${VIASH_PAR_MEMBRANE_MARKERS+x} ]; then echo "r'${VIASH_PAR_MEMBRANE_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\'/\'\"\'\"r\'}'"; else echo None; fi )
 }
@@ -1431,6 +1319,9 @@ if [[ "$VIASH_ENGINE_TYPE" == "docker" ]]; then
   
   if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ]; then
     VIASH_PAR_INPUT_IMAGE=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_IMAGE")
+  fi
+  if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ]; then
+    VIASH_PAR_INPUT_MARKERS=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_MARKERS")
   fi
   if [ ! -z "$VIASH_PAR_INPUT_ZARR" ]; then
     VIASH_PAR_INPUT_ZARR=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_ZARR")

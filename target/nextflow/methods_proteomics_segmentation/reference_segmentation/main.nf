@@ -3060,6 +3060,20 @@ meta = [
         },
         {
           "type" : "file",
+          "name" : "--input_markers",
+          "description" : "Marker-name sidecar written by image correction (`{\\"markers\\": [...]}`), in\nchannel order. Required only when channels are selected by name.\n",
+          "example" : [
+            "corrected_markers.json"
+          ],
+          "must_exist" : true,
+          "create_parent" : true,
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "file",
           "name" : "--input_zarr",
           "description" : "SpatialData Zarr store. Required for reference-label segmentation.",
           "must_exist" : true,
@@ -3090,7 +3104,7 @@ meta = [
         {
           "type" : "integer",
           "name" : "--nuclei_channel",
-          "description" : "Channel index used as nuclear marker for image-derived segmentation.",
+          "description" : "Channel index used as nuclear marker when `--nuclear_markers` is not given.",
           "default" : [
             0
           ],
@@ -3101,83 +3115,17 @@ meta = [
         },
         {
           "type" : "string",
-          "name" : "--threshold_method",
-          "description" : "Strategy used to threshold the nuclear channel. One of quantile or otsu.",
-          "default" : [
-            "quantile"
-          ],
+          "name" : "--nuclear_markers",
+          "description" : "Comma-separated nuclear/DNA marker names, for example `DNA_1,DNA_2`.\nMatched case-insensitively against `--input_markers`. Overrides\n`--nuclei_channel`.\n",
           "required" : false,
           "direction" : "input",
           "multiple" : false,
           "multiple_sep" : ";"
         },
         {
-          "type" : "double",
-          "name" : "--threshold_quantile",
-          "description" : "Quantile used to threshold the nuclear channel.",
-          "default" : [
-            0.9
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--min_area",
-          "description" : "Minimum object size in pixels.",
-          "default" : [
-            30
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "double",
-          "name" : "--smoothing_sigma",
-          "description" : "Gaussian smoothing sigma used by watershed-based segmentation.",
-          "default" : [
-            1.0
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--hole_area",
-          "description" : "Maximum hole area removed from the nuclear foreground mask.",
-          "default" : [
-            64
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--seed_min_distance",
-          "description" : "Minimum distance between watershed seed points.",
-          "default" : [
-            5
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--expansion_distance",
-          "description" : "Pixel distance used to expand nuclear labels toward approximate cell regions.",
-          "default" : [
-            5
-          ],
+          "type" : "string",
+          "name" : "--membrane_markers",
+          "description" : "Comma-separated membrane/cytoplasm marker names, for example\n`ECAD,CD45,PanCK`. Used only by methods that segment whole cells from a\nboundary channel (Cellpose, Cellpose-SAM); nuclear-only methods ignore it.\n",
           "required" : false,
           "direction" : "input",
           "multiple" : false,
@@ -3245,7 +3193,7 @@ meta = [
     "type_info" : {
       "label" : "Proteomics segmentation",
       "summary" : "Segment cells from corrected spatial proteomics images",
-      "description" : "Produces a cell label image from corrected multichannel protein images or from reference labels stored in a SpatialData object.\nThe API is intentionally shared by multiple segmentation methods so that benchmark workflows can swap methods while preserving standardized outputs.\n"
+      "description" : "Produces a cell label image from corrected multichannel protein images or from reference labels stored in a SpatialData object.\nThe API is intentionally shared by multiple segmentation methods so that benchmark workflows can swap methods while preserving standardized outputs.\n\nOnly the arguments every method understands live here. Method-specific\nhyperparameters are declared in each component's own config.\n\nImage-derived methods choose their input channels in one of two ways.\nIf `--nuclear_markers` (and, for methods that use a cell-boundary channel,\n`--membrane_markers`) are given together with `--input_markers`, the named\nmarkers are looked up in the marker list. When several markers are named,\neach is rescaled to its 1st-99.8th percentile range and the results are\nmax-projected into one channel. Otherwise `--nuclei_channel` selects the\nnuclear channel by index.\n"
     }
   },
   "status" : "enabled",
@@ -3340,7 +3288,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_proteomics_segmentation/reference_segmentation",
     "viash_version" : "0.9.7",
-    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
+    "git_commit" : "1a974e3b87ba57b584cea5049486dc3fa40ca67e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3475,17 +3423,13 @@ def run(par: dict):
 # The following code has been auto-generated by Viash.
 par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'input_markers': $( if [ ! -z ${VIASH_PAR_INPUT_MARKERS+x} ]; then echo "r'${VIASH_PAR_INPUT_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'min_area': $( if [ ! -z ${VIASH_PAR_MIN_AREA+x} ]; then echo "int(r'${VIASH_PAR_MIN_AREA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'smoothing_sigma': $( if [ ! -z ${VIASH_PAR_SMOOTHING_SIGMA+x} ]; then echo "float(r'${VIASH_PAR_SMOOTHING_SIGMA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'hole_area': $( if [ ! -z ${VIASH_PAR_HOLE_AREA+x} ]; then echo "int(r'${VIASH_PAR_HOLE_AREA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'seed_min_distance': $( if [ ! -z ${VIASH_PAR_SEED_MIN_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_SEED_MIN_DISTANCE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'expansion_distance': $( if [ ! -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_EXPANSION_DISTANCE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'nuclear_markers': $( if [ ! -z ${VIASH_PAR_NUCLEAR_MARKERS+x} ]; then echo "r'${VIASH_PAR_NUCLEAR_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'membrane_markers': $( if [ ! -z ${VIASH_PAR_MEMBRANE_MARKERS+x} ]; then echo "r'${VIASH_PAR_MEMBRANE_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi )
 }

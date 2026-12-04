@@ -449,9 +449,9 @@ RUN pip install --upgrade pip && \
   pip install --upgrade --no-cache-dir "numpy" "scipy" "scikit-image"
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_proteomics_segmentation watershed_expand_segmentation"
-LABEL org.opencontainers.image.created="2026-12-04T08:51:53Z"
+LABEL org.opencontainers.image.created="2026-12-04T10:49:08Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
+LABEL org.opencontainers.image.revision="1a974e3b87ba57b584cea5049486dc3fa40ca67e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -583,6 +583,13 @@ function ViashHelp {
   echo "        Corrected image as numpy array in channel-y-x format. Required for"
   echo "        image-derived segmentation methods."
   echo ""
+  echo "    --input_markers"
+  echo "        type: file, file must exist"
+  echo "        example: corrected_markers.json"
+  echo "        Marker-name sidecar written by image correction (\`{\"markers\": [...]}\`),"
+  echo "        in"
+  echo "        channel order. Required only when channels are selected by name."
+  echo ""
   echo "    --input_zarr"
   echo "        type: file, file must exist"
   echo "        SpatialData Zarr store. Required for reference-label segmentation."
@@ -603,7 +610,32 @@ function ViashHelp {
   echo "    --nuclei_channel"
   echo "        type: integer"
   echo "        default: 0"
-  echo "        Channel index used as nuclear marker for image-derived segmentation."
+  echo "        Channel index used as nuclear marker when \`--nuclear_markers\` is not"
+  echo "        given."
+  echo ""
+  echo "    --nuclear_markers"
+  echo "        type: string"
+  echo "        Comma-separated nuclear/DNA marker names, for example \`DNA_1,DNA_2\`."
+  echo "        Matched case-insensitively against \`--input_markers\`. Overrides"
+  echo "        \`--nuclei_channel\`."
+  echo ""
+  echo "    --membrane_markers"
+  echo "        type: string"
+  echo "        Comma-separated membrane/cytoplasm marker names, for example"
+  echo "        \`ECAD,CD45,PanCK\`. Used only by methods that segment whole cells from a"
+  echo "        boundary channel (Cellpose, Cellpose-SAM); nuclear-only methods ignore"
+  echo "        it."
+  echo ""
+  echo "    --output_labels"
+  echo "        type: file, required parameter, output, file must exist"
+  echo "        example: segmentation_labels.npy"
+  echo "        Output segmentation label image as a numpy array."
+  echo ""
+  echo "    --output_metadata"
+  echo "        type: file, output, file must exist"
+  echo "        example: segmentation_metadata.json"
+  echo "        Optional JSON file describing the segmentation method, its parameters,"
+  echo "        and the resulting object count."
   echo ""
   echo "    --threshold_method"
   echo "        type: string"
@@ -640,17 +672,6 @@ function ViashHelp {
   echo "        default: 5"
   echo "        Pixel distance used to expand nuclear labels toward approximate cell"
   echo "        regions."
-  echo ""
-  echo "    --output_labels"
-  echo "        type: file, required parameter, output, file must exist"
-  echo "        example: segmentation_labels.npy"
-  echo "        Output segmentation label image as a numpy array."
-  echo ""
-  echo "    --output_metadata"
-  echo "        type: file, output, file must exist"
-  echo "        example: segmentation_metadata.json"
-  echo "        Optional JSON file describing the segmentation method, its parameters,"
-  echo "        and the resulting object count."
   echo ""
   echo "Viash built in Computational Requirements:"
   echo "    ---cpus=INT"
@@ -713,6 +734,17 @@ while [[ $# -gt 0 ]]; do
             VIASH_PAR_INPUT_IMAGE=$(ViashRemoveFlags "$1")
             shift 1
             ;;
+        --input_markers)
+            [ -n "$VIASH_PAR_INPUT_MARKERS" ] && ViashError Bad arguments for option \'--input_markers\': \'$VIASH_PAR_INPUT_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_INPUT_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --input_markers. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --input_markers=*)
+            [ -n "$VIASH_PAR_INPUT_MARKERS" ] && ViashError Bad arguments for option \'--input_markers=*\': \'$VIASH_PAR_INPUT_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_INPUT_MARKERS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
         --input_zarr)
             [ -n "$VIASH_PAR_INPUT_ZARR" ] && ViashError Bad arguments for option \'--input_zarr\': \'$VIASH_PAR_INPUT_ZARR\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_INPUT_ZARR="$2"
@@ -755,6 +787,50 @@ while [[ $# -gt 0 ]]; do
         --nuclei_channel=*)
             [ -n "$VIASH_PAR_NUCLEI_CHANNEL" ] && ViashError Bad arguments for option \'--nuclei_channel=*\': \'$VIASH_PAR_NUCLEI_CHANNEL\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_NUCLEI_CHANNEL=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --nuclear_markers)
+            [ -n "$VIASH_PAR_NUCLEAR_MARKERS" ] && ViashError Bad arguments for option \'--nuclear_markers\': \'$VIASH_PAR_NUCLEAR_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_NUCLEAR_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --nuclear_markers. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --nuclear_markers=*)
+            [ -n "$VIASH_PAR_NUCLEAR_MARKERS" ] && ViashError Bad arguments for option \'--nuclear_markers=*\': \'$VIASH_PAR_NUCLEAR_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_NUCLEAR_MARKERS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --membrane_markers)
+            [ -n "$VIASH_PAR_MEMBRANE_MARKERS" ] && ViashError Bad arguments for option \'--membrane_markers\': \'$VIASH_PAR_MEMBRANE_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MEMBRANE_MARKERS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --membrane_markers. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --membrane_markers=*)
+            [ -n "$VIASH_PAR_MEMBRANE_MARKERS" ] && ViashError Bad arguments for option \'--membrane_markers=*\': \'$VIASH_PAR_MEMBRANE_MARKERS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MEMBRANE_MARKERS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --output_labels)
+            [ -n "$VIASH_PAR_OUTPUT_LABELS" ] && ViashError Bad arguments for option \'--output_labels\': \'$VIASH_PAR_OUTPUT_LABELS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OUTPUT_LABELS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --output_labels. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --output_labels=*)
+            [ -n "$VIASH_PAR_OUTPUT_LABELS" ] && ViashError Bad arguments for option \'--output_labels=*\': \'$VIASH_PAR_OUTPUT_LABELS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OUTPUT_LABELS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --output_metadata)
+            [ -n "$VIASH_PAR_OUTPUT_METADATA" ] && ViashError Bad arguments for option \'--output_metadata\': \'$VIASH_PAR_OUTPUT_METADATA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OUTPUT_METADATA="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --output_metadata. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --output_metadata=*)
+            [ -n "$VIASH_PAR_OUTPUT_METADATA" ] && ViashError Bad arguments for option \'--output_metadata=*\': \'$VIASH_PAR_OUTPUT_METADATA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OUTPUT_METADATA=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --threshold_method)
@@ -832,28 +908,6 @@ while [[ $# -gt 0 ]]; do
         --expansion_distance=*)
             [ -n "$VIASH_PAR_EXPANSION_DISTANCE" ] && ViashError Bad arguments for option \'--expansion_distance=*\': \'$VIASH_PAR_EXPANSION_DISTANCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_EXPANSION_DISTANCE=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --output_labels)
-            [ -n "$VIASH_PAR_OUTPUT_LABELS" ] && ViashError Bad arguments for option \'--output_labels\': \'$VIASH_PAR_OUTPUT_LABELS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_OUTPUT_LABELS="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --output_labels. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --output_labels=*)
-            [ -n "$VIASH_PAR_OUTPUT_LABELS" ] && ViashError Bad arguments for option \'--output_labels=*\': \'$VIASH_PAR_OUTPUT_LABELS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_OUTPUT_LABELS=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --output_metadata)
-            [ -n "$VIASH_PAR_OUTPUT_METADATA" ] && ViashError Bad arguments for option \'--output_metadata\': \'$VIASH_PAR_OUTPUT_METADATA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_OUTPUT_METADATA="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --output_metadata. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --output_metadata=*)
-            [ -n "$VIASH_PAR_OUTPUT_METADATA" ] && ViashError Bad arguments for option \'--output_metadata=*\': \'$VIASH_PAR_OUTPUT_METADATA\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_OUTPUT_METADATA=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         ---engine)
@@ -1088,6 +1142,10 @@ if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ] && [ ! -e "$VIASH_PAR_INPUT_IMAGE" ]; then
   ViashError "Input file '$VIASH_PAR_INPUT_IMAGE' does not exist."
   exit 1
 fi
+if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ] && [ ! -e "$VIASH_PAR_INPUT_MARKERS" ]; then
+  ViashError "Input file '$VIASH_PAR_INPUT_MARKERS' does not exist."
+  exit 1
+fi
 if [ ! -z "$VIASH_PAR_INPUT_ZARR" ] && [ ! -e "$VIASH_PAR_INPUT_ZARR" ]; then
   ViashError "Input file '$VIASH_PAR_INPUT_ZARR' does not exist."
   exit 1
@@ -1233,6 +1291,10 @@ if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ]; then
   VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_IMAGE")" )
   VIASH_PAR_INPUT_IMAGE=$(ViashDockerAutodetectMount "$VIASH_PAR_INPUT_IMAGE")
 fi
+if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ]; then
+  VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_MARKERS")" )
+  VIASH_PAR_INPUT_MARKERS=$(ViashDockerAutodetectMount "$VIASH_PAR_INPUT_MARKERS")
+fi
 if [ ! -z "$VIASH_PAR_INPUT_ZARR" ]; then
   VIASH_DIRECTORY_MOUNTS+=( "$(ViashDockerAutodetectMountArg "$VIASH_PAR_INPUT_ZARR")" )
   VIASH_PAR_INPUT_ZARR=$(ViashDockerAutodetectMount "$VIASH_PAR_INPUT_ZARR")
@@ -1321,7 +1383,7 @@ from scipy import ndimage as ndi
 from skimage.filters import gaussian, threshold_otsu
 from skimage.feature import peak_local_max
 from skimage.measure import label
-from skimage.morphology import remove_small_objects, remove_small_holes, binary_closing, disk
+from skimage.morphology import binary_closing, disk
 from skimage.segmentation import watershed, expand_labels, relabel_sequential
 
 
@@ -1363,7 +1425,6 @@ def _make_markers(distance: np.ndarray, mask: np.ndarray, min_distance: int) -> 
 
 
 def run(par: dict):
-    input_image = par["input_image"]
     nuclei_channel = int(par.get("nuclei_channel", 0))
     threshold_method = par.get("threshold_method") or "quantile"
     threshold_quantile = float(par.get("threshold_quantile", 0.90))
@@ -1375,18 +1436,10 @@ def run(par: dict):
     output_labels = par["output_labels"]
     output_metadata = par.get("output_metadata")
 
-    img = np.load(input_image)
-    if img.ndim != 3:
-        raise ValueError(f"Expected image in channel-y-x format, got shape {img.shape}")
-    if nuclei_channel < 0 or nuclei_channel >= img.shape[0]:
-        raise ValueError(
-            f"nuclei_channel={nuclei_channel} out of range for image with {img.shape[0]} channels"
-        )
-
-    nuc = img[nuclei_channel].astype(np.float32)
+    # Selects the nuclear channel by marker name when --nuclear_markers is set,
+    # and by --nuclei_channel otherwise.
+    _, nuc, _, channel_info = load_image_and_channels(par)
     finite = nuc[np.isfinite(nuc)]
-    if finite.size == 0:
-        raise ValueError("Nuclei channel contains no finite values.")
 
     if smoothing_sigma > 0:
         nuc_smooth = gaussian(nuc, sigma=smoothing_sigma, preserve_range=True)
@@ -1423,6 +1476,7 @@ def run(par: dict):
                 {
                     "method": "watershed_expand_segmentation",
                     "nuclei_channel": nuclei_channel,
+                    "input_channels": channel_info,
                     "threshold_method": str(threshold_method).lower(),
                     "threshold_quantile": threshold_quantile,
                     "threshold_value": thr,
@@ -1443,19 +1497,22 @@ def run(par: dict):
 # The following code has been auto-generated by Viash.
 par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'input_markers': $( if [ ! -z ${VIASH_PAR_INPUT_MARKERS+x} ]; then echo "r'${VIASH_PAR_INPUT_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'nuclear_markers': $( if [ ! -z ${VIASH_PAR_NUCLEAR_MARKERS+x} ]; then echo "r'${VIASH_PAR_NUCLEAR_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'membrane_markers': $( if [ ! -z ${VIASH_PAR_MEMBRANE_MARKERS+x} ]; then echo "r'${VIASH_PAR_MEMBRANE_MARKERS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'min_area': $( if [ ! -z ${VIASH_PAR_MIN_AREA+x} ]; then echo "int(r'${VIASH_PAR_MIN_AREA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'smoothing_sigma': $( if [ ! -z ${VIASH_PAR_SMOOTHING_SIGMA+x} ]; then echo "float(r'${VIASH_PAR_SMOOTHING_SIGMA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'hole_area': $( if [ ! -z ${VIASH_PAR_HOLE_AREA+x} ]; then echo "int(r'${VIASH_PAR_HOLE_AREA//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'seed_min_distance': $( if [ ! -z ${VIASH_PAR_SEED_MIN_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_SEED_MIN_DISTANCE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'expansion_distance': $( if [ ! -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_EXPANSION_DISTANCE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\'/\'\"\'\"r\'}'"; else echo None; fi ),
-  'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\'/\'\"\'\"r\'}'"; else echo None; fi )
+  'expansion_distance': $( if [ ! -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_EXPANSION_DISTANCE//\'/\'\"\'\"r\'}')"; else echo None; fi )
 }
 meta = {
   'name': $( if [ ! -z ${VIASH_META_NAME+x} ]; then echo "r'${VIASH_META_NAME//\'/\'\"\'\"r\'}'"; else echo None; fi ),
@@ -1483,6 +1540,15 @@ dep = {
 
 ## VIASH END
 
+import sys  # noqa: E402
+
+sys.path.append(meta["resources_dir"])
+from segmentation_utils import (  # noqa: E402
+    load_image_and_channels,
+    remove_small_holes,
+    remove_small_objects,
+)
+
 if __name__ == "__main__":
     run(par)
 VIASHMAIN
@@ -1497,6 +1563,9 @@ if [[ "$VIASH_ENGINE_TYPE" == "docker" ]]; then
   
   if [ ! -z "$VIASH_PAR_INPUT_IMAGE" ]; then
     VIASH_PAR_INPUT_IMAGE=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_IMAGE")
+  fi
+  if [ ! -z "$VIASH_PAR_INPUT_MARKERS" ]; then
+    VIASH_PAR_INPUT_MARKERS=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_MARKERS")
   fi
   if [ ! -z "$VIASH_PAR_INPUT_ZARR" ]; then
     VIASH_PAR_INPUT_ZARR=$(ViashDockerStripAutomount "$VIASH_PAR_INPUT_ZARR")

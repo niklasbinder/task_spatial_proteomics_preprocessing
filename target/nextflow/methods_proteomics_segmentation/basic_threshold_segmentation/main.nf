@@ -3060,6 +3060,20 @@ meta = [
         },
         {
           "type" : "file",
+          "name" : "--input_markers",
+          "description" : "Marker-name sidecar written by image correction (`{\\"markers\\": [...]}`), in\nchannel order. Required only when channels are selected by name.\n",
+          "example" : [
+            "corrected_markers.json"
+          ],
+          "must_exist" : true,
+          "create_parent" : true,
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "file",
           "name" : "--input_zarr",
           "description" : "SpatialData Zarr store. Required for reference-label segmentation.",
           "must_exist" : true,
@@ -3090,12 +3104,58 @@ meta = [
         {
           "type" : "integer",
           "name" : "--nuclei_channel",
-          "description" : "Channel index used as nuclear marker for image-derived segmentation.",
+          "description" : "Channel index used as nuclear marker when `--nuclear_markers` is not given.",
           "default" : [
             0
           ],
           "required" : false,
           "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--nuclear_markers",
+          "description" : "Comma-separated nuclear/DNA marker names, for example `DNA_1,DNA_2`.\nMatched case-insensitively against `--input_markers`. Overrides\n`--nuclei_channel`.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--membrane_markers",
+          "description" : "Comma-separated membrane/cytoplasm marker names, for example\n`ECAD,CD45,PanCK`. Used only by methods that segment whole cells from a\nboundary channel (Cellpose, Cellpose-SAM); nuclear-only methods ignore it.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "file",
+          "name" : "--output_labels",
+          "description" : "Output segmentation label image as a numpy array.",
+          "example" : [
+            "segmentation_labels.npy"
+          ],
+          "must_exist" : true,
+          "create_parent" : true,
+          "required" : true,
+          "direction" : "output",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "file",
+          "name" : "--output_metadata",
+          "description" : "Optional JSON file describing the segmentation method, its parameters, and the resulting object count.",
+          "example" : [
+            "segmentation_metadata.json"
+          ],
+          "must_exist" : true,
+          "create_parent" : true,
+          "required" : false,
+          "direction" : "output",
           "multiple" : false,
           "multiple_sep" : ";"
         },
@@ -3134,82 +3194,6 @@ meta = [
           "direction" : "input",
           "multiple" : false,
           "multiple_sep" : ";"
-        },
-        {
-          "type" : "double",
-          "name" : "--smoothing_sigma",
-          "description" : "Gaussian smoothing sigma used by watershed-based segmentation.",
-          "default" : [
-            1.0
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--hole_area",
-          "description" : "Maximum hole area removed from the nuclear foreground mask.",
-          "default" : [
-            64
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--seed_min_distance",
-          "description" : "Minimum distance between watershed seed points.",
-          "default" : [
-            5
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--expansion_distance",
-          "description" : "Pixel distance used to expand nuclear labels toward approximate cell regions.",
-          "default" : [
-            5
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "file",
-          "name" : "--output_labels",
-          "description" : "Output segmentation label image as a numpy array.",
-          "example" : [
-            "segmentation_labels.npy"
-          ],
-          "must_exist" : true,
-          "create_parent" : true,
-          "required" : true,
-          "direction" : "output",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "file",
-          "name" : "--output_metadata",
-          "description" : "Optional JSON file describing the segmentation method, its parameters, and the resulting object count.",
-          "example" : [
-            "segmentation_metadata.json"
-          ],
-          "must_exist" : true,
-          "create_parent" : true,
-          "required" : false,
-          "direction" : "output",
-          "multiple" : false,
-          "multiple_sep" : ";"
         }
       ]
     }
@@ -3219,6 +3203,10 @@ meta = [
       "type" : "python_script",
       "path" : "script.py",
       "is_executable" : true
+    },
+    {
+      "type" : "file",
+      "path" : "/src/utils/segmentation_utils.py"
     }
   ],
   "label" : "Basic threshold segmentation",
@@ -3241,7 +3229,7 @@ meta = [
     "type_info" : {
       "label" : "Proteomics segmentation",
       "summary" : "Segment cells from corrected spatial proteomics images",
-      "description" : "Produces a cell label image from corrected multichannel protein images or from reference labels stored in a SpatialData object.\nThe API is intentionally shared by multiple segmentation methods so that benchmark workflows can swap methods while preserving standardized outputs.\n"
+      "description" : "Produces a cell label image from corrected multichannel protein images or from reference labels stored in a SpatialData object.\nThe API is intentionally shared by multiple segmentation methods so that benchmark workflows can swap methods while preserving standardized outputs.\n\nOnly the arguments every method understands live here. Method-specific\nhyperparameters are declared in each component's own config.\n\nImage-derived methods choose their input channels in one of two ways.\nIf `--nuclear_markers` (and, for methods that use a cell-boundary channel,\n`--membrane_markers`) are given together with `--input_markers`, the named\nmarkers are looked up in the marker list. When several markers are named,\neach is rescaled to its 1st-99.8th percentile range and the results are\nmax-projected into one channel. Otherwise `--nuclei_channel` selects the\nnuclear channel by index.\n"
     }
   },
   "status" : "enabled",
@@ -3327,7 +3315,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_proteomics_segmentation/basic_threshold_segmentation",
     "viash_version" : "0.9.7",
-    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
+    "git_commit" : "1a974e3b87ba57b584cea5049486dc3fa40ca67e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3412,7 +3400,7 @@ import json
 import numpy as np
 from skimage.filters import threshold_otsu
 from skimage.measure import label
-from skimage.morphology import remove_small_objects, binary_closing, disk
+from skimage.morphology import binary_closing, disk
 
 
 def _nuclear_threshold(values: np.ndarray, method: str, quantile: float) -> float:
@@ -3430,7 +3418,6 @@ def _nuclear_threshold(values: np.ndarray, method: str, quantile: float) -> floa
 
 
 def run(par: dict):
-    input_image = par["input_image"]
     nuclei_channel = int(par.get("nuclei_channel", 0))
     threshold_method = par.get("threshold_method") or "quantile"
     threshold_quantile = float(par.get("threshold_quantile", 0.90))
@@ -3438,21 +3425,10 @@ def run(par: dict):
     output_labels = par["output_labels"]
     output_metadata = par.get("output_metadata")
 
-    img = np.load(input_image)
-
-    if img.ndim != 3:
-        raise ValueError(f"Expected image in channel-y-x format, got shape {img.shape}")
-
-    if nuclei_channel < 0 or nuclei_channel >= img.shape[0]:
-        raise ValueError(
-            f"nuclei_channel={nuclei_channel} out of range for image with {img.shape[0]} channels"
-        )
-
-    nuc = img[nuclei_channel].astype(np.float32)
+    # Selects the nuclear channel by marker name when --nuclear_markers is set,
+    # and by --nuclei_channel otherwise.
+    _, nuc, _, channel_info = load_image_and_channels(par)
     finite = nuc[np.isfinite(nuc)]
-
-    if finite.size == 0:
-        raise ValueError("Nuclei channel contains no finite values.")
 
     thr = _nuclear_threshold(finite, threshold_method, threshold_quantile)
 
@@ -3472,6 +3448,7 @@ def run(par: dict):
                 {
                     "method": "basic_threshold_segmentation",
                     "nuclei_channel": nuclei_channel,
+                    "input_channels": channel_info,
                     "threshold_method": str(threshold_method).lower(),
                     "threshold_quantile": threshold_quantile,
                     "threshold_value": thr,
@@ -3488,19 +3465,18 @@ def run(par: dict):
 # The following code has been auto-generated by Viash.
 par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'input_markers': $( if [ ! -z ${VIASH_PAR_INPUT_MARKERS+x} ]; then echo "r'${VIASH_PAR_INPUT_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'nuclear_markers': $( if [ ! -z ${VIASH_PAR_NUCLEAR_MARKERS+x} ]; then echo "r'${VIASH_PAR_NUCLEAR_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'membrane_markers': $( if [ ! -z ${VIASH_PAR_MEMBRANE_MARKERS+x} ]; then echo "r'${VIASH_PAR_MEMBRANE_MARKERS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'min_area': $( if [ ! -z ${VIASH_PAR_MIN_AREA+x} ]; then echo "int(r'${VIASH_PAR_MIN_AREA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'smoothing_sigma': $( if [ ! -z ${VIASH_PAR_SMOOTHING_SIGMA+x} ]; then echo "float(r'${VIASH_PAR_SMOOTHING_SIGMA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'hole_area': $( if [ ! -z ${VIASH_PAR_HOLE_AREA+x} ]; then echo "int(r'${VIASH_PAR_HOLE_AREA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'seed_min_distance': $( if [ ! -z ${VIASH_PAR_SEED_MIN_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_SEED_MIN_DISTANCE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'expansion_distance': $( if [ ! -z ${VIASH_PAR_EXPANSION_DISTANCE+x} ]; then echo "int(r'${VIASH_PAR_EXPANSION_DISTANCE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'output_metadata': $( if [ ! -z ${VIASH_PAR_OUTPUT_METADATA+x} ]; then echo "r'${VIASH_PAR_OUTPUT_METADATA//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi )
+  'min_area': $( if [ ! -z ${VIASH_PAR_MIN_AREA+x} ]; then echo "int(r'${VIASH_PAR_MIN_AREA//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
   'name': $( if [ ! -z ${VIASH_META_NAME+x} ]; then echo "r'${VIASH_META_NAME//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
@@ -3527,6 +3503,11 @@ dep = {
 }
 
 ## VIASH END
+
+import sys  # noqa: E402
+
+sys.path.append(meta["resources_dir"])
+from segmentation_utils import load_image_and_channels, remove_small_objects  # noqa: E402
 
 if __name__ == "__main__":
     run(par)
