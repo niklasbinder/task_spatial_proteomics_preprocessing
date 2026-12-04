@@ -91,6 +91,8 @@ resources:
 - type: "python_script"
   path: "script.py"
   is_executable: true
+- type: "file"
+  path: "spatialdata_io.py"
 label: "Flat-field image correction"
 summary: "Low-frequency illumination/background correction for multiplexed spatial\
   \ proteomics images"
@@ -162,9 +164,13 @@ engines:
   - type: "python"
     user: false
     pypi:
-    - "spatialdata==0.5.0"
-    - "setuptools<81"
-    - "zarr<3.0.0"
+    - "spatialdata==0.8.0"
+    - "zarr>=3.0.0"
+    - "anndata>=0.12.0,<0.13"
+    upgrade: true
+  - type: "python"
+    user: false
+    pypi:
     - "numpy"
     - "pandas"
     - "xarray"
@@ -181,7 +187,7 @@ build_info:
   output: "target/executable/methods_image_correction/flatfield_image_correction"
   executable: "target/executable/methods_image_correction/flatfield_image_correction/flatfield_image_correction"
   viash_version: "0.9.7"
-  git_commit: "d28203004b6da14740dda7fd81f1424a9da28bd8"
+  git_commit: "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
   git_remote: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
 package_config:
   name: "task_spatial_proteomics_preprocessing"

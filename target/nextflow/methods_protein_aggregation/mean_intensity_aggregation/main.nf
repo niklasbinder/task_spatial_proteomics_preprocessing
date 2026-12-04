@@ -3209,7 +3209,7 @@ meta = [
           "pypi" : [
             "numpy",
             "pandas",
-            "anndata",
+            "anndata>=0.12.0,<0.13",
             "scikit-image"
           ],
           "upgrade" : true
@@ -3227,7 +3227,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_protein_aggregation/mean_intensity_aggregation",
     "viash_version" : "0.9.7",
-    "git_commit" : "d28203004b6da14740dda7fd81f1424a9da28bd8",
+    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {

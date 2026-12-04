@@ -446,12 +446,12 @@ function ViashDockerfile {
 FROM openproblems/base_python:1
 ENTRYPOINT []
 RUN pip install --upgrade pip && \
-  pip install --upgrade --no-cache-dir "sprotmetrics==0.1.0" "anndata>=0.10.0" "zarr<3.0.0"
+  pip install --upgrade --no-cache-dir "sprotmetrics==0.1.0" "anndata>=0.12.0,<0.13"
 
 LABEL org.opencontainers.image.description="Companion container for running component metrics_proteomics basic"
-LABEL org.opencontainers.image.created="2026-11-27T11:32:37Z"
+LABEL org.opencontainers.image.created="2026-12-04T08:51:52Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="d28203004b6da14740dda7fd81f1424a9da28bd8"
+LABEL org.opencontainers.image.revision="3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -1096,10 +1096,11 @@ write \`uns['metric_ids']\` and \`uns['metric_values']\` in the established orde
 """
 
 import argparse
+import sys
 
 import anndata as ad
-import numpy as np
 import sprotmetrics as spm
+
 
 QC_COLUMN = "passed_QC"
 
@@ -1120,8 +1121,7 @@ def run(par: dict):
 
     out = ad.AnnData(
         uns={
-            "metric_ids": np.array(list(scores), dtype=object),
-            "metric_values": np.array(list(scores.values()), dtype=float),
+            **score_uns(scores),
             "metric_group": "basic",
             "coverage_threshold": cov_thr,
             "qc_column": QC_COLUMN,
@@ -1163,6 +1163,12 @@ dep = {
 }
 
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because \`meta\` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from metric_annotations import score_uns  # noqa: E402
 
 
 def main():

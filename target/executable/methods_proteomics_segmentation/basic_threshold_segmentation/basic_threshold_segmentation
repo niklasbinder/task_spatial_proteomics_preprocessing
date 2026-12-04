@@ -446,12 +446,12 @@ function ViashDockerfile {
 FROM openproblems/base_python:1
 ENTRYPOINT []
 RUN pip install --upgrade pip && \
-  pip install --upgrade --no-cache-dir "numpy" "scikit-image" "zarr<3.0.0"
+  pip install --upgrade --no-cache-dir "numpy" "scikit-image"
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_proteomics_segmentation basic_threshold_segmentation"
-LABEL org.opencontainers.image.created="2026-11-27T11:32:37Z"
+LABEL org.opencontainers.image.created="2026-12-04T08:51:53Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="d28203004b6da14740dda7fd81f1424a9da28bd8"
+LABEL org.opencontainers.image.revision="3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -591,6 +591,14 @@ function ViashHelp {
   echo "        SpatialData labels key to use for reference segmentation. If null, the"
   echo "        first labels element is used."
   echo ""
+  echo "    --image_key"
+  echo "        type: string"
+  echo "        SpatialData image element whose pixel grid the reference labels must"
+  echo "        match. If null, the first image, which is the same rule image correction"
+  echo "        uses. Only reference_segmentation reads it: it refuses labels whose"
+  echo "        shape or transform differ from the image's, because aggregation combines"
+  echo "        the two pixel-by-pixel."
+  echo ""
   echo "    --nuclei_channel"
   echo "        type: integer"
   echo "        default: 0"
@@ -724,6 +732,17 @@ while [[ $# -gt 0 ]]; do
         --labels_key=*)
             [ -n "$VIASH_PAR_LABELS_KEY" ] && ViashError Bad arguments for option \'--labels_key=*\': \'$VIASH_PAR_LABELS_KEY\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_LABELS_KEY=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --image_key)
+            [ -n "$VIASH_PAR_IMAGE_KEY" ] && ViashError Bad arguments for option \'--image_key\': \'$VIASH_PAR_IMAGE_KEY\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_IMAGE_KEY="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --image_key. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --image_key=*)
+            [ -n "$VIASH_PAR_IMAGE_KEY" ] && ViashError Bad arguments for option \'--image_key=*\': \'$VIASH_PAR_IMAGE_KEY\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_IMAGE_KEY=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --nuclei_channel)
@@ -1377,6 +1396,7 @@ par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\'/\'\"\'\"r\'}')"; else echo None; fi ),

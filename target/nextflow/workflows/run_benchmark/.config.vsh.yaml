@@ -224,7 +224,14 @@ argument_groups:
   - type: "string"
     name: "--nuclear_markers"
     description: "Comma-separated nuclear/DNA marker names. If unset, names matching\n\
-      DNA, DAPI or Hoechst are auto-detected.\n"
+      DNA, DAPI or Hoechst are auto-detected.\n\nThese must be *replicate stains of\
+      \ the same nuclear target*, not\nsimply markers that happen to be nuclear. `dapi_positive_ratio`\
+      \ only\nneeds a nuclear stain, but `replicate_correlation` and\n`median_replicate_cv`\
+      \ ask whether the same nuclei measured twice\nagree, so two different nuclear\
+      \ antigens — say H3K27me3 and H3K9ac,\none repressive and one active chromatin\
+      \ mark — make those two numbers\nmeasure chromatin biology rather than segmentation.\
+      \ Panels with no\nrepeated nuclear stain, which includes most MIBI panels, should\
+      \ leave\nthis unset and read the two replicate metrics as NaN.\n"
     info: null
     required: false
     direction: "input"
@@ -391,7 +398,7 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "d28203004b6da14740dda7fd81f1424a9da28bd8"
+  git_commit: "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
   git_remote: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"

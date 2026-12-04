@@ -3127,6 +3127,10 @@ meta = [
       "type" : "python_script",
       "path" : "script.py",
       "is_executable" : true
+    },
+    {
+      "type" : "file",
+      "path" : "/src/utils/spatialdata_io.py"
     }
   ],
   "label" : "No image correction",
@@ -3217,9 +3221,16 @@ meta = [
           "type" : "python",
           "user" : false,
           "pypi" : [
-            "spatialdata==0.5.0",
-            "setuptools<81",
-            "zarr<3.0.0",
+            "spatialdata==0.8.0",
+            "zarr>=3.0.0",
+            "anndata>=0.12.0,<0.13"
+          ],
+          "upgrade" : true
+        },
+        {
+          "type" : "python",
+          "user" : false,
+          "pypi" : [
             "numpy",
             "pandas",
             "xarray"
@@ -3239,7 +3250,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_image_correction/no_image_correction",
     "viash_version" : "0.9.7",
-    "git_commit" : "d28203004b6da14740dda7fd81f1424a9da28bd8",
+    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3320,43 +3331,10 @@ def innerWorkflowFactory(args) {
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
 import json
+import sys
+
 import numpy as np
 import spatialdata as sd
-
-
-def _pick_first_key(mapping, label: str):
-    keys = list(mapping.keys())
-    if not keys:
-        raise ValueError(f"No {label} found in SpatialData.")
-    return keys[0]
-
-
-def _to_numpy(obj):
-    return np.asarray(obj)
-
-
-def _ensure_cyx(img_np: np.ndarray) -> np.ndarray:
-    if img_np.ndim == 2:
-        return img_np[None, :, :]
-
-    if img_np.ndim == 3:
-        s0, s1, s2 = img_np.shape
-        if s0 <= 256 and s1 > 16 and s2 > 16:
-            return img_np
-        if s2 <= 256 and s0 > 16 and s1 > 16:
-            return np.moveaxis(img_np, -1, 0)
-
-    raise ValueError(f"Unsupported or ambiguous image shape: {img_np.shape}")
-
-
-def _get_channel_names(image_obj, n_ch: int):
-    for coord_name in ["c", "channel", "channels", "marker", "markers"]:
-        coords = getattr(image_obj, "coords", None)
-        if coords is not None and coord_name in coords:
-            vals = coords[coord_name].values
-            if len(vals) == n_ch:
-                return [str(v) for v in vals]
-    return [f"marker_{i}" for i in range(n_ch)]
 
 
 def _as_bool(x) -> bool:
@@ -3375,13 +3353,8 @@ def run(par: dict):
     output_markers = par["output_markers"]
 
     sdata = sd.read_zarr(input_zarr)
-
-    if image_key in [None, "null", ""]:
-        image_key = _pick_first_key(sdata.images, "images")
-
-    img_obj = sdata.images[image_key]
-    img_np = _ensure_cyx(_to_numpy(img_obj)).astype(np.float32)
-    markers = _get_channel_names(img_obj, img_np.shape[0])
+    # by dim name, full resolution, transform recorded: see src/utils/spatialdata_io.py
+    img_np, markers, image_key, image_grid = read_image(sdata, image_key)
 
     corrected = np.nan_to_num(img_np, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
     corrected[corrected < 0] = 0
@@ -3400,6 +3373,7 @@ def run(par: dict):
                 "method": "no_image_correction",
                 "image_key": image_key,
                 "markers": markers,
+                "grid": image_grid.to_json(),
                 "background_percentile": None,
                 "rescale_max": rescale_max,
             },
@@ -3443,6 +3417,12 @@ dep = {
 }
 
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because \\`meta\\` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from spatialdata_io import read_image  # noqa: E402
 
 if __name__ == "__main__":
     run(par)

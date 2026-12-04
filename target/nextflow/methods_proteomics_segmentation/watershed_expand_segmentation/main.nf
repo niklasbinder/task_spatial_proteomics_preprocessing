@@ -3079,6 +3079,15 @@ meta = [
           "multiple_sep" : ";"
         },
         {
+          "type" : "string",
+          "name" : "--image_key",
+          "description" : "SpatialData image element whose pixel grid the reference labels must\nmatch. If null, the first image, which is the same rule image correction\nuses. Only reference_segmentation reads it: it refuses labels whose\nshape or transform differ from the image's, because aggregation combines\nthe two pixel-by-pixel.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
           "type" : "integer",
           "name" : "--nuclei_channel",
           "description" : "Channel index used as nuclear marker for image-derived segmentation.",
@@ -3302,8 +3311,7 @@ meta = [
           "pypi" : [
             "numpy",
             "scipy",
-            "scikit-image",
-            "zarr<3.0.0"
+            "scikit-image"
           ],
           "upgrade" : true
         }
@@ -3320,7 +3328,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_proteomics_segmentation/watershed_expand_segmentation",
     "viash_version" : "0.9.7",
-    "git_commit" : "d28203004b6da14740dda7fd81f1424a9da28bd8",
+    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3531,6 +3539,7 @@ par = {
   'input_image': $( if [ ! -z ${VIASH_PAR_INPUT_IMAGE+x} ]; then echo "r'${VIASH_PAR_INPUT_IMAGE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'input_zarr': $( if [ ! -z ${VIASH_PAR_INPUT_ZARR+x} ]; then echo "r'${VIASH_PAR_INPUT_ZARR//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'labels_key': $( if [ ! -z ${VIASH_PAR_LABELS_KEY+x} ]; then echo "r'${VIASH_PAR_LABELS_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'image_key': $( if [ ! -z ${VIASH_PAR_IMAGE_KEY+x} ]; then echo "r'${VIASH_PAR_IMAGE_KEY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'nuclei_channel': $( if [ ! -z ${VIASH_PAR_NUCLEI_CHANNEL+x} ]; then echo "int(r'${VIASH_PAR_NUCLEI_CHANNEL//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'threshold_method': $( if [ ! -z ${VIASH_PAR_THRESHOLD_METHOD+x} ]; then echo "r'${VIASH_PAR_THRESHOLD_METHOD//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'threshold_quantile': $( if [ ! -z ${VIASH_PAR_THRESHOLD_QUANTILE+x} ]; then echo "float(r'${VIASH_PAR_THRESHOLD_QUANTILE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),

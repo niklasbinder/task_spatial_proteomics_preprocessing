@@ -3147,6 +3147,27 @@ meta = [
                   "name" : "metric_group",
                   "description" : "The metric family that produced these values.",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "metric_tasks",
+                  "description" : "The preprocessing axes each metric id declares it can judge, as\n`sprotmetrics` records them, `;`-separated and in the same order as\n`metric_ids`. A metric only ranks methods on its own axis:\n`median_signal_to_background_ratio` is an image-correction metric, so\ncomparing segmentation methods on it compares how much background\neach mask happens to include. Ids with no registry entry are reported\nas `unregistered` rather than guessed at.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "metric_directions",
+                  "description" : "Whether a larger value is better, per metric id. `descriptive` and\n`ambiguous` mark ids that must not be used to rank.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "metric_strengths",
+                  "description" : "How much weight a directional metric can bear: `strong` or `weak`.\n",
+                  "multiple" : true,
+                  "required" : false
                 }
               ]
             }
@@ -3169,6 +3190,10 @@ meta = [
       "type" : "python_script",
       "path" : "script.py",
       "is_executable" : true
+    },
+    {
+      "type" : "file",
+      "path" : "/src/utils/metric_annotations.py"
     }
   ],
   "label" : "Technical covariate metrics",
@@ -3470,8 +3495,7 @@ meta = [
           "user" : false,
           "pypi" : [
             "sprotmetrics==0.1.0",
-            "anndata>=0.10.0",
-            "zarr<3.0.0"
+            "anndata>=0.12.0,<0.13"
           ],
           "upgrade" : true
         }
@@ -3488,7 +3512,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/metrics_proteomics/technical_covariates",
     "viash_version" : "0.9.7",
-    "git_commit" : "d28203004b6da14740dda7fd81f1424a9da28bd8",
+    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3571,10 +3595,11 @@ cat > "$tempscript" << VIASHMAIN
 """Residual dependence on cell area. Thin wrapper over \\`sprotmetrics\\`."""
 
 import argparse
+import sys
 
 import anndata as ad
-import numpy as np
 import sprotmetrics as spm
+
 
 QC_COLUMN = "passed_QC"
 
@@ -3601,8 +3626,7 @@ def run(par: dict):
 
     out = ad.AnnData(
         uns={
-            "metric_ids": np.array(list(scores), dtype=object),
-            "metric_values": np.array(list(scores.values()), dtype=float),
+            **score_uns(scores),
             "metric_group": "technical_covariates",
             "evaluated_layer": layer,
             "covariate": covariate,
@@ -3651,6 +3675,12 @@ dep = {
 }
 
 ## VIASH END
+
+# Shared helpers from src/utils, staged next to the script by Viash. Imported
+# here rather than at the top because \\`meta\\` -- the only location both the
+# executable and the nextflow runner provide -- is defined by the block above.
+sys.path.insert(0, meta["resources_dir"])
+from metric_annotations import score_uns  # noqa: E402
 
 
 def main():

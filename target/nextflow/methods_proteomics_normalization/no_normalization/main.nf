@@ -3206,10 +3206,9 @@ meta = [
           "type" : "python",
           "user" : false,
           "pypi" : [
-            "anndata>=0.10.0",
+            "anndata>=0.12.0,<0.13",
             "numpy",
-            "scipy",
-            "zarr<3.0.0"
+            "scipy"
           ],
           "upgrade" : true
         }
@@ -3226,7 +3225,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_proteomics_normalization/no_normalization",
     "viash_version" : "0.9.7",
-    "git_commit" : "d28203004b6da14740dda7fd81f1424a9da28bd8",
+    "git_commit" : "3b8559c0f21b40da1c19bb7d76acdd5ff86c3268",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {

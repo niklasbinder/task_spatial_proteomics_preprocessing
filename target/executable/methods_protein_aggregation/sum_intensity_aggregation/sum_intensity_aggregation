@@ -446,12 +446,12 @@ function ViashDockerfile {
 FROM openproblems/base_python:1
 ENTRYPOINT []
 RUN pip install --upgrade pip && \
-  pip install --upgrade --no-cache-dir "numpy" "pandas" "anndata" "scikit-image"
+  pip install --upgrade --no-cache-dir "numpy" "pandas" "anndata>=0.12.0,<0.13" "scikit-image"
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_protein_aggregation sum_intensity_aggregation"
-LABEL org.opencontainers.image.created="2026-11-27T11:32:37Z"
+LABEL org.opencontainers.image.created="2026-12-04T08:51:53Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="d28203004b6da14740dda7fd81f1424a9da28bd8"
+LABEL org.opencontainers.image.revision="3b8559c0f21b40da1c19bb7d76acdd5ff86c3268"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
