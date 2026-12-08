@@ -71,6 +71,17 @@ carried across.
   0), then min-max scale to [0, 1]; a marker whose percentile equals its
   minimum becomes 0. No log transform, as in IMC and SPACEc workflows.
   Covered by the shared normalization test. Not yet part of `run_benchmark`.
+* `methods_image_correction/tophat_image_correction`: per-channel
+  morphological white top-hat (the image minus its opening with a disk), which
+  removes background wider than the disk and keeps cell-sized structures. The
+  radius is given in micrometers (`tophat_radius_um`, default 7.5) and
+  converted to pixels with the store's `micrometers_per_unit` and the image's
+  transform, so one setting means the same physical size on every dataset;
+  stores without a physical scale use `tophat_radius_px` and the output
+  metadata says so. Markers listed in `tophat_structural_markers` get
+  `tophat_structural_radius_um` (default 10). CPU only (scikit-image), channels
+  in parallel over the cpus given. Added to the default
+  `--image_correction_methods`.
 
 ### Conformance to the OpenProblems structure
 
