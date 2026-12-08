@@ -449,9 +449,9 @@ RUN pip install --upgrade pip && \
   pip install --upgrade --no-cache-dir "sprotmetrics==0.1.0" "anndata>=0.12.0,<0.13"
 
 LABEL org.opencontainers.image.description="Companion container for running component metrics_proteomics marker_distribution"
-LABEL org.opencontainers.image.created="2026-12-08T12:43:52Z"
+LABEL org.opencontainers.image.created="2026-12-08T14:31:25Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
-LABEL org.opencontainers.image.revision="c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89"
+LABEL org.opencontainers.image.revision="f58b3f2554146fd02d3d1b0c56a400f255076710"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

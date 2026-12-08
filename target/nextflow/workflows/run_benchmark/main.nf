@@ -3052,15 +3052,72 @@ meta = [
           "name" : "--input_zarr",
           "label" : "Spatial proteomics dataset",
           "summary" : "A SpatialData Zarr store holding a registered multiplexed protein image.",
-          "description" : "The single input to the benchmark. Every method chain starts here, so this is\nthe one format a new dataset has to be converted into.\n\nThe store must contain at least one `Images` element with dims `(c, y, x)`\nwhose channel coordinate carries the marker names, since the benchmark reports\nper-marker metrics and has no other source for those names. A `Labels` element\nis optional and is read only by the `reference_segmentation` method; without\nit that method cannot run, and the remaining segmentation methods derive their\nmasks from the image.\n\n`--image_key` and `--labels_key` select the elements. Left unset, the first\nelement of each kind is used, which is unambiguous for the single-image stores\nthe benchmark is developed against.\n\n`scripts/create_resources/isp/prepare_exemplar_001.sh` builds such a store\nfrom the public MCMICRO `exemplar-001` acquisition, whose raw download is\nunstitched tiles rather than a registered mosaic.\n",
+          "description" : "The single input to the benchmark. Every method chain starts here, so this is\nthe one format a new dataset has to be converted into.\n\nThe store must contain at least one `Images` element with dims `(c, y, x)`\nwhose channel coordinate carries the marker names, since the benchmark reports\nper-marker metrics and has no other source for those names. A `Labels` element\nis optional and is read only by the `reference_segmentation` method; without\nit that method cannot run, and the remaining segmentation methods derive their\nmasks from the image.\n\n`--image_key` and `--labels_key` select the elements. Left unset, the first\nelement of each kind is used, which is unambiguous for the single-image stores\nthe benchmark is developed against.\n\nDataset metadata is stored in the `attrs` of the store, with the same names\nas the spatial datasets in openproblems-bio/datasets. The datasets are stored\nin LaminDB (`.lamin/current_instance`); `scripts/create_resources/` has one\nscript per dataset that builds the store, checks it against this file and\nsaves it.\n",
           "info" : {
             "format" : {
               "type" : "spatialdata_zarr",
+              "attrs" : [
+                {
+                  "type" : "string",
+                  "name" : "dataset_id",
+                  "description" : "A unique identifier for the dataset.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_name",
+                  "description" : "A human-readable name for the dataset.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_summary",
+                  "description" : "Short description of the dataset.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_description",
+                  "description" : "Long description of the dataset.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_organism",
+                  "description" : "The organism of the sample, e.g. `homo_sapiens`.",
+                  "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_url",
+                  "description" : "Link to the original source of the dataset.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "dataset_reference",
+                  "description" : "Bibtex key in `common/library.bib` of the paper in which the dataset was published.",
+                  "required" : false,
+                  "multiple" : true
+                },
+                {
+                  "type" : "double",
+                  "name" : "micrometers_per_unit",
+                  "description" : "Size of one unit of the `global` coordinate system, in micrometers. Absent when the physical scale is unknown.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "segmentation_source",
+                  "description" : "Where the reference labels come from: `author` (from the publication), `vendor` (from instrument software) or `derived` (computed by OpenProblems or a third party).\nOnly present when the store has a labels element.\n",
+                  "required" : false
+                }
+              ],
               "images" : [
                 {
                   "type" : "object",
                   "name" : "image",
-                  "description" : "Multiplexed protein image, dims `(c, y, x)`, with marker names on the\nchannel coordinate. Any element name is accepted; `image` is what the\nbundled conversion script writes.\n",
+                  "description" : "Multiplexed protein image, dims `(c, y, x)`, with marker names on the\nchannel coordinate. Any element name is accepted; `image` is what the\nbundled conversion scripts write.\n",
                   "required" : true
                 }
               ],
@@ -3075,7 +3132,7 @@ meta = [
             }
           },
           "example" : [
-            "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.zarr"
+            "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.spatialdata.zarr"
           ],
           "must_exist" : true,
           "create_parent" : true,
@@ -3592,7 +3649,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89",
+    "git_commit" : "f58b3f2554146fd02d3d1b0c56a400f255076710",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
@@ -3723,6 +3780,9 @@ include { checkItemAllowed } from "${meta.resources_dir}/helper.nf"
 // Step types that name a preprocessing choice, as opposed to the dataset and
 // the metric. Used to build the method id from a chain.
 METHOD_STEP_TYPES = ["image_correction", "segmentation", "aggregation", "qc", "normalization"]
+
+// Dataset attrs other than `dataset_*` that go into dataset_uns.yaml.
+DATASET_ATTRS = ["micrometers_per_unit", "segmentation_source"]
 
 workflow auto {
   findStates(params, meta.config)
@@ -4047,13 +4107,19 @@ workflow run_wf {
     }
     | joinStates { ids, states ->
       // The input is a SpatialData zarr, not an h5ad, so there is no `uns` for
-      // utils/extract_uns_metadata to read and the dataset metadata has to be
-      // assembled from the run itself. Anything richer than this belongs in a
-      // datasets workflow that writes it into the store.
+      // utils/extract_uns_metadata to read. The dataset metadata is in the attrs
+      // of the store instead (src/api/file_spatial_proteomics_dataset.yaml),
+      // written by scripts/create_resources/. A store without them falls back
+      // to the run id.
       def dataset_uns = states.collect { state ->
+        def attrs = readStoreAttrs(state.input_zarr)
+        def dataset_info = attrs.findAll { k, v -> k.startsWith("dataset_") || k in DATASET_ATTRS }
         [
           dataset_id: state.orig_id,
-          dataset_name: state.orig_id,
+          dataset_name: state.orig_id
+        ] + dataset_info + [
+          // the run id names the dataset in the score file, so it wins
+          dataset_id: state.orig_id,
           image_key: state.image_key,
           labels_key: state.labels_key
         ]
@@ -4090,6 +4156,31 @@ workflow run_wf {
 
   emit:
   output_ch
+}
+
+/**
+ * The attrs of a SpatialData store, from its root group: `zarr.json` (zarr 3)
+ * or `.zattrs` (zarr 2). Empty when the store has none or cannot be read.
+ */
+def readStoreAttrs(store) {
+  if (store == null) {
+    return [:]
+  }
+  def root = store instanceof Path ? store : file(store.toString())
+  def slurper = new groovy.json.JsonSlurper()
+  try {
+    def v3 = root.resolve("zarr.json")
+    if (v3.exists()) {
+      return slurper.parseText(v3.text).attributes ?: [:]
+    }
+    def v2 = root.resolve(".zattrs")
+    if (v2.exists()) {
+      return slurper.parseText(v2.text) ?: [:]
+    }
+  } catch (Exception e) {
+    log.warn "Could not read the attrs of ${store}: ${e.message}"
+  }
+  return [:]
 }
 
 /**

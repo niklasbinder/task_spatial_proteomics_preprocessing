@@ -17,18 +17,63 @@ argument_groups:
       it that method cannot run, and the remaining segmentation methods derive their\n\
       masks from the image.\n\n`--image_key` and `--labels_key` select the elements.\
       \ Left unset, the first\nelement of each kind is used, which is unambiguous\
-      \ for the single-image stores\nthe benchmark is developed against.\n\n`scripts/create_resources/isp/prepare_exemplar_001.sh`\
-      \ builds such a store\nfrom the public MCMICRO `exemplar-001` acquisition, whose\
-      \ raw download is\nunstitched tiles rather than a registered mosaic.\n"
+      \ for the single-image stores\nthe benchmark is developed against.\n\nDataset\
+      \ metadata is stored in the `attrs` of the store, with the same names\nas the\
+      \ spatial datasets in openproblems-bio/datasets. The datasets are stored\nin\
+      \ LaminDB (`.lamin/current_instance`); `scripts/create_resources/` has one\n\
+      script per dataset that builds the store, checks it against this file and\n\
+      saves it.\n"
     info:
       format:
         type: "spatialdata_zarr"
+        attrs:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset."
+          required: true
+        - type: "string"
+          name: "dataset_name"
+          description: "A human-readable name for the dataset."
+          required: true
+        - type: "string"
+          name: "dataset_summary"
+          description: "Short description of the dataset."
+          required: true
+        - type: "string"
+          name: "dataset_description"
+          description: "Long description of the dataset."
+          required: true
+        - type: "string"
+          name: "dataset_organism"
+          description: "The organism of the sample, e.g. `homo_sapiens`."
+          required: true
+        - type: "string"
+          name: "dataset_url"
+          description: "Link to the original source of the dataset."
+          required: false
+        - type: "string"
+          name: "dataset_reference"
+          description: "Bibtex key in `common/library.bib` of the paper in which the\
+            \ dataset was published."
+          required: false
+          multiple: true
+        - type: "double"
+          name: "micrometers_per_unit"
+          description: "Size of one unit of the `global` coordinate system, in micrometers.\
+            \ Absent when the physical scale is unknown."
+          required: false
+        - type: "string"
+          name: "segmentation_source"
+          description: "Where the reference labels come from: `author` (from the publication),\
+            \ `vendor` (from instrument software) or `derived` (computed by OpenProblems\
+            \ or a third party).\nOnly present when the store has a labels element.\n"
+          required: false
         images:
         - type: "object"
           name: "image"
           description: "Multiplexed protein image, dims `(c, y, x)`, with marker names\
             \ on the\nchannel coordinate. Any element name is accepted; `image` is\
-            \ what the\nbundled conversion script writes.\n"
+            \ what the\nbundled conversion scripts write.\n"
           required: true
         labels:
         - type: "object"
@@ -37,7 +82,7 @@ argument_groups:
             \ 0 as\nbackground. Required only by `reference_segmentation`.\n"
           required: false
     example:
-    - "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.zarr"
+    - "resources_test/task_spatial_proteomics_preprocessing/exemplar_001/dataset.spatialdata.zarr"
     must_exist: true
     create_parent: true
     required: true
@@ -446,7 +491,7 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89"
+  git_commit: "f58b3f2554146fd02d3d1b0c56a400f255076710"
   git_remote: "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"

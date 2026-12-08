@@ -452,9 +452,9 @@ RUN pip install --upgrade pip && \
   python -c 'from stardist.models import StarDist2D; [StarDist2D.from_pretrained(m) for m in ["2D_versatile_fluo", "2D_paper_dsb2018"]]'
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_proteomics_segmentation stardist_segmentation"
-LABEL org.opencontainers.image.created="2026-12-08T12:43:51Z"
+LABEL org.opencontainers.image.created="2026-12-08T14:31:25Z"
 LABEL org.opencontainers.image.source="https://github.com/stardist/stardist"
-LABEL org.opencontainers.image.revision="c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89"
+LABEL org.opencontainers.image.revision="f58b3f2554146fd02d3d1b0c56a400f255076710"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

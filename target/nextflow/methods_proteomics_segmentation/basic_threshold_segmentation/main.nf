@@ -3315,7 +3315,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "target/nextflow/methods_proteomics_segmentation/basic_threshold_segmentation",
     "viash_version" : "0.9.7",
-    "git_commit" : "c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89",
+    "git_commit" : "f58b3f2554146fd02d3d1b0c56a400f255076710",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing"
   },
   "package_config" : {
