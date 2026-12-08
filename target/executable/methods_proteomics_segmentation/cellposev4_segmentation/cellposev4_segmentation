@@ -452,9 +452,9 @@ RUN pip install --upgrade pip && \
   python -c 'from cellpose.models import CellposeModel; model = CellposeModel()'
 
 LABEL org.opencontainers.image.description="Companion container for running component methods_proteomics_segmentation cellposev4_segmentation"
-LABEL org.opencontainers.image.created="2026-12-04T10:49:10Z"
+LABEL org.opencontainers.image.created="2026-12-08T12:43:52Z"
 LABEL org.opencontainers.image.source="https://github.com/mouseland/cellpose"
-LABEL org.opencontainers.image.revision="1a974e3b87ba57b584cea5049486dc3fa40ca67e"
+LABEL org.opencontainers.image.revision="c8c5c0b5519f4fe66e50a2b9d8c224cabc4fca89"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
