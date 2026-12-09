@@ -135,7 +135,7 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 | ⬜ To do | Rank / quantile | T2 | to write |  | Baseline |
 | ✅ Done | [99th percentile clip + min-max](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/13) | T1 | written here: `methods_proteomics_normalization/clip99_minmax_normalization` | @Sooosii | IMC/SPACEc default |
 | ✅ Done | [CLR](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/2) | T1 | written here: `methods_proteomics_normalization/clr_normalization` | @Sooosii | Per-cell centred log-ratio of raw intensities |
-| ✅ Done | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | to write | @Sooosii | Per marker per image; optional double z-score; PR #6: per marker across all cells of the input; zscore (raw) and log_zscore (log1p) |
+| ✅ Done | [z-score](https://github.com/openproblems-bio/task_spatial_proteomics_preprocessing/pull/6) | T1 | written here: `methods_proteomics_normalization/zscore_normalization, log_zscore_normalization` | @Sooosii | Per marker per image; optional double z-score; Per marker across all cells of the input, not per image; raw (zscore) and log1p (log_zscore) |
 | ✅ Done | arcsinh |  | written here: `methods_proteomics_normalization/arcsinh_normalization` |  | Single cofactor |
 | ✅ Done | No normalization |  | written here: `methods_proteomics_normalization/no_normalization` |  |  |
 | ✅ Done | Total + log1p |  | written here: `methods_proteomics_normalization/total_log1p_normalization` |  |  |
