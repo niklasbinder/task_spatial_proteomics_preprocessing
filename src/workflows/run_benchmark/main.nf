@@ -109,6 +109,7 @@ workflow run_wf {
     cellpose_segmentation,
     cellposev4_segmentation,
     stardist_segmentation,
+    mesmer_segmentation,
     reference_segmentation
   ]
 
