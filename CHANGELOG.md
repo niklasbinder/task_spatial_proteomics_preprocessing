@@ -82,6 +82,11 @@ carried across.
   `tophat_structural_radius_um` (default 10). CPU only (scikit-image), channels
   in parallel over the cpus given. Added to the default
   `--image_correction_methods`.
+* `methods_proteomics_normalization/zscore_normalization` and
+  `log_zscore_normalization`: per-marker z-score across cells (population SD;
+  a zero-variance marker becomes 0), of the raw intensities and of `log1p(x)`
+  respectively. Covered by the shared normalization test. Not yet part of
+  `run_benchmark`.
 
 ### Conformance to the OpenProblems structure
 
