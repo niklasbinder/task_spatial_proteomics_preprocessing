@@ -43,24 +43,41 @@ methods:
   status: in_progress
   priority: T1
   source: new
-  detail: 'Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size. Missing: TONIC panel, expected compartment per marker'
+  detail: 'Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size, set in each dataset script (from_lamin.yaml, exemplar_001.py). Missing: TONIC panel, expected compartment per marker'
+  owner: null
+- id: panel-stored-with-dataset
+  stage: infrastructure
+  name: Panel stored with each dataset
+  status: todo
+  priority: T1
+  source: new
+  detail: Panels and pixel size reach run_benchmark only through state.yaml files written next to the local copy (git-ignored, not in LaminDB). Store them with the dataset so a run elsewhere needs no rerun of the scripts
   owner: null
 - id: process-datasets-workflow
   stage: infrastructure
   name: process_datasets workflow
-  status: todo
+  status: skipped
   priority: T1
   source: new
-  detail: Write dataset metadata into the store; known gap in CHANGELOG
+  detail: Not written; the scripts in scripts/create_resources/ build, check and store each dataset with its dataset_* attrs, and run_benchmark reads those attrs into dataset_uns.yaml (CHANGELOG known gaps)
   owner: null
-- id: test-resources-on-s3
+- id: test-resources-on-lamindb
   stage: infrastructure
-  name: Test resources on S3
-  status: todo
+  name: Test resources on LaminDB
+  status: in_progress
   priority: T1
   source: new
-  from: s3://openproblems-data/resources_test/
-  detail: Upload exemplar_001 crop so CI can run the workflow test
+  from: scripts/create_test_resources/exemplar_001.py
+  detail: 'Done: exemplar_001 collection A6TUSDOHUtWUcMgC pinned in _viash.yaml and synced in CI. Missing: component tests still build synthetic fixtures; none reads the synced resources'
+  owner: null
+- id: seqera-launch
+  stage: infrastructure
+  name: Benchmark launch on Seqera (de.NBI)
+  status: todo
+  priority: T1
+  source: copy
+  from: common/helper_functions/lamin_helpers.py (launch)
+  detail: run_*_seqeracloud.sh still exit 1 and point at S3. Switch to lamin_helpers.launch() with lamin:// inputs; needs the workspace secret LAMIN_BOT_API_KEY from the OpenProblems admins
   owner: null
 - id: no-image-correction
   stage: image_correction
@@ -764,6 +781,69 @@ datasets:
   platform: MIBI-TOF
   ground_truth: Author masks and cell coordinates
   detail: Converted from SpatialData DB with sddb_to_dataset.py; centroids verified (2002/2002 cells)
+  owner: null
+- id: omap10-tonsil-macsima
+  group: full_panel
+  name: OMAP-10 palatine tonsil (MACSima)
+  status: in_benchmark
+  platform: MACSima
+  ground_truth: None
+  detail: from_lamin.yaml, artifact lrzAP7bpBrAXmzvf; 2048 px crop, 29 antibodies plus 2 DAPI cycles, 0.17 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/lrzAP7bpBrAXmzvf0000
+  owner: null
+- id: omap21-tonsil-macsima
+  group: full_panel
+  name: OMAP-21 palatine tonsil, FFPE (MACSima)
+  status: in_benchmark
+  platform: MACSima
+  ground_truth: None
+  detail: from_lamin.yaml, artifact tvfAKRVp06cRziKq; 2048 px crop, 47 antibodies plus 2 DAPI cycles, 0.17 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/tvfAKRVp06cRziKq0000
+  owner: null
+- id: omap23-appendix-macsima
+  group: full_panel
+  name: OMAP-23 vermiform appendix, FFPE (MACSima)
+  status: in_benchmark
+  platform: MACSima
+  ground_truth: None
+  detail: from_lamin.yaml, artifact ULBBEGzFbrOQ7gOE; 2048 px crop, 27 antibodies plus DAPI, 0.17 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/ULBBEGzFbrOQ7gOE0000
+  owner: null
+- id: bandyopadhyay-2024-bone-marrow-h27
+  group: full_panel
+  name: Bandyopadhyay 2024 bone marrow H27
+  status: in_benchmark
+  platform: PhenoCycler-Fusion (CODEX)
+  ground_truth: Author Mesmer masks (not ground truth); cell types in the source store, not carried over
+  detail: from_lamin.yaml, artifact Xpo5SD2nNsLgXFpW; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/Xpo5SD2nNsLgXFpW0000
+  owner: null
+- id: bandyopadhyay-2024-bone-marrow-h32
+  group: full_panel
+  name: Bandyopadhyay 2024 bone marrow H32
+  status: in_benchmark
+  platform: PhenoCycler-Fusion (CODEX)
+  ground_truth: Author Mesmer masks (not ground truth); cell types in the source store, not carried over
+  detail: from_lamin.yaml, artifact XLNKBWaKcWnOUOfg; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/XLNKBWaKcWnOUOfg0000
+  owner: null
+- id: bandyopadhyay-2024-bone-marrow-h36
+  group: full_panel
+  name: Bandyopadhyay 2024 bone marrow H36
+  status: in_benchmark
+  platform: PhenoCycler-Fusion (CODEX)
+  ground_truth: Author Mesmer masks (not ground truth); cell types in the source store, not carried over
+  detail: from_lamin.yaml, artifact ixHrLnQTTMnnDsUG; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/ixHrLnQTTMnnDsUG0000
+  owner: null
+- id: bandyopadhyay-2024-bone-marrow-h39
+  group: full_panel
+  name: Bandyopadhyay 2024 bone marrow H39
+  status: in_benchmark
+  platform: PhenoCycler-Fusion (CODEX)
+  ground_truth: Author Mesmer masks (not ground truth); cell types in the source store, not carried over
+  detail: from_lamin.yaml, artifact cC5SVGqrni2z3qd6; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px
+  link: https://lamin.ai/openproblems-bio/openproblems-staging/artifact/cC5SVGqrni2z3qd60000
   owner: null
 - id: steinbock-io-spatialdata-sandbox
   group: full_panel

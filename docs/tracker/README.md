@@ -12,7 +12,7 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 
 | Stage | Progress | Done | In progress | To do | Skipped |
 |---|---|--:|--:|--:|--:|
-| [Infrastructure](#infrastructure) | `████████▒▒▒▒░░░░░░░░` | 2 | 1 | 2 | 0 |
+| [Infrastructure](#infrastructure) | `███████▒▒▒▒▒▒▒░░░░░░` | 2 | 2 | 2 | 1 |
 | [Image correction](#image-correction) | `█████░░░░░░░░░░░░░░░` | 4 | 0 | 12 | 2 |
 | [Segmentation](#segmentation) | `██████████░░░░░░░░░░` | 7 | 0 | 7 | 4 |
 | [Controls](#controls) | `██████████░░░░░░░░░░` | 2 | 0 | 2 | 0 |
@@ -20,7 +20,7 @@ To change anything, edit [`tracker.yaml`](tracker.yaml) in a pull request and ru
 | [Quality control](#quality-control) | `███████░░░░░░░░░░░░░` | 3 | 0 | 6 | 1 |
 | [Normalization](#normalization) | `████████▒░░░░░░░░░░░` | 6 | 1 | 9 | 3 |
 
-Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
+Datasets: 9 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 wired into the workflow, 7 available in sprotmetrics but not wired ([details](#metrics)).
 
 ## Methods
 
@@ -28,11 +28,13 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 
 | Status | Method | Priority | Source | Owner | Notes |
 |---|---|---|---|---|---|
-| 🚧 In progress | Panel config per dataset | T1 | to write |  | Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size. Missing: TONIC panel, expected compartment per marker |
-| ⬜ To do | process_datasets workflow | T1 | to write |  | Write dataset metadata into the store; known gap in CHANGELOG |
-| ⬜ To do | Test resources on S3 | T1 | to write: `s3://openproblems-data/resources_test/` |  | Upload exemplar_001 crop so CI can run the workflow test |
+| 🚧 In progress | Panel config per dataset | T1 | to write |  | Done: nuclear, replicate DNA, membrane, exclusive pairs, pixel size, set in each dataset script (from_lamin.yaml, exemplar_001.py). Missing: TONIC panel, expected compartment per marker |
+| 🚧 In progress | Test resources on LaminDB | T1 | to write: `scripts/create_test_resources/exemplar_001.py` |  | Done: exemplar_001 collection A6TUSDOHUtWUcMgC pinned in _viash.yaml and synced in CI. Missing: component tests still build synthetic fixtures; none reads the synced resources |
+| ⬜ To do | Benchmark launch on Seqera (de.NBI) | T1 | copy from openproblems: `common/helper_functions/lamin_helpers.py (launch)` |  | run_*_seqeracloud.sh still exit 1 and point at S3. Switch to lamin_helpers.launch() with lamin:// inputs; needs the workspace secret LAMIN_BOT_API_KEY from the OpenProblems admins |
+| ⬜ To do | Panel stored with each dataset | T1 | to write |  | Panels and pixel size reach run_benchmark only through state.yaml files written next to the local copy (git-ignored, not in LaminDB). Store them with the dataset so a run elsewhere needs no rerun of the scripts |
 | ✅ Done | Nucleus mask output | T1 | to write: `src/api/comp_method_proteomics_segmentation.yaml` |  | --output_nucleus_labels, carried in the workflow state; no metric reads it yet |
 | ✅ Done | Pixel size for segmentation | T1 | to write: `src/api/comp_method_proteomics_segmentation.yaml` |  | --pixel_size_um from each state.yaml; Cellpose diameters in µm. StarDist and the watershed methods still take pixels |
+| ⛔ Skipped | process_datasets workflow | T1 | to write |  | Not written; the scripts in scripts/create_resources/ build, check and store each dataset with its dataset_* attrs, and run_benchmark reads those attrs into dataset_uns.yaml (CHANGELOG known gaps) |
 
 ### Image correction
 
@@ -157,8 +159,15 @@ Datasets: 2 in the benchmark, 11 candidates ([details](#datasets)). Metrics: 43 
 | ⬜ Candidate | Pan-M (Nimbus) | CODEX, MIBI, Vectra | Marker positivity, cell types |  | Per-cell marker positivity scores normalization directly |
 | ⬜ Candidate | STARLING cell-pellet standards | IMC | Known composition |  | Known mixtures: truth for spillover and QC |
 | ⬜ Candidate | steinbock_io (spatialdata sandbox) | IMC | steinbock masks |  | Already SpatialData |
+| ✅ In benchmark | [Bandyopadhyay 2024 bone marrow H27](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/Xpo5SD2nNsLgXFpW0000) | PhenoCycler-Fusion (CODEX) | Author Mesmer masks (not ground truth); cell types in the source store, not carried over |  | from_lamin.yaml, artifact Xpo5SD2nNsLgXFpW; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px |
+| ✅ In benchmark | [Bandyopadhyay 2024 bone marrow H32](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/XLNKBWaKcWnOUOfg0000) | PhenoCycler-Fusion (CODEX) | Author Mesmer masks (not ground truth); cell types in the source store, not carried over |  | from_lamin.yaml, artifact XLNKBWaKcWnOUOfg; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px |
+| ✅ In benchmark | [Bandyopadhyay 2024 bone marrow H36](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/ixHrLnQTTMnnDsUG0000) | PhenoCycler-Fusion (CODEX) | Author Mesmer masks (not ground truth); cell types in the source store, not carried over |  | from_lamin.yaml, artifact ixHrLnQTTMnnDsUG; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px |
+| ✅ In benchmark | [Bandyopadhyay 2024 bone marrow H39](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/cC5SVGqrni2z3qd60000) | PhenoCycler-Fusion (CODEX) | Author Mesmer masks (not ground truth); cell types in the source store, not carried over |  | from_lamin.yaml, artifact cC5SVGqrni2z3qd6; 2048 px crop, 53 antibodies plus DAPI, 0.507 um/px |
 | ✅ In benchmark | [exemplar_001 (MCMICRO)](https://mcmicro.org/datasets/) | CyCIF | Pipeline labels only (not ground truth) |  | Built by scripts/create_resources/isp/prepare_exemplar_001.sh; 12 channels incl. 3 DNA cycles |
 | ✅ In benchmark | MIBI TONIC | MIBI-TOF | Author masks and cell coordinates |  | Converted from SpatialData DB with sddb_to_dataset.py; centroids verified (2002/2002 cells) |
+| ✅ In benchmark | [OMAP-10 palatine tonsil (MACSima)](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/lrzAP7bpBrAXmzvf0000) | MACSima | None |  | from_lamin.yaml, artifact lrzAP7bpBrAXmzvf; 2048 px crop, 29 antibodies plus 2 DAPI cycles, 0.17 um/px |
+| ✅ In benchmark | [OMAP-21 palatine tonsil, FFPE (MACSima)](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/tvfAKRVp06cRziKq0000) | MACSima | None |  | from_lamin.yaml, artifact tvfAKRVp06cRziKq; 2048 px crop, 47 antibodies plus 2 DAPI cycles, 0.17 um/px |
+| ✅ In benchmark | [OMAP-23 vermiform appendix, FFPE (MACSima)](https://lamin.ai/openproblems-bio/openproblems-staging/artifact/ULBBEGzFbrOQ7gOE0000) | MACSima | None |  | from_lamin.yaml, artifact ULBBEGzFbrOQ7gOE; 2048 px crop, 27 antibodies plus DAPI, 0.17 um/px |
 
 ### Segmentation ground truth
 
