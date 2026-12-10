@@ -74,13 +74,12 @@ carried across.
 * `methods_image_correction/tophat_image_correction`: per-channel
   morphological white top-hat (the image minus its opening with a disk), which
   removes background wider than the disk and keeps cell-sized structures. The
-  radius is given in micrometers (`tophat_radius_um`, default 7.5) and
+  radius is given in micrometers (`tophat_radius_um`, default 10) and
   converted to pixels with the store's `micrometers_per_unit` and the image's
   transform, so one setting means the same physical size on every dataset;
   stores without a physical scale use `tophat_radius_px` and the output
-  metadata says so. Markers listed in `tophat_structural_markers` get
-  `tophat_structural_radius_um` (default 10). CPU only (scikit-image), channels
-  in parallel over the cpus given. Added to the default
+  metadata says so. All channels get the same radius. CPU only (scikit-image),
+  channels in parallel over the cpus given. Added to the default
   `--image_correction_methods`.
 * `methods_proteomics_normalization/zscore_normalization` and
   `log_zscore_normalization`: per-marker z-score across cells (population SD;

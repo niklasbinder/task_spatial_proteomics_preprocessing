@@ -109,7 +109,7 @@ methods:
   status: done
   source: repo
   from: methods_image_correction/tophat_image_correction
-  detail: Per-channel morphological top-hat; disk radius in micrometers, larger radius for structural markers
+  detail: Per-channel morphological top-hat; disk radius in micrometers, one radius for all channels
   owner: null
 - id: basicpy
   stage: image_correction

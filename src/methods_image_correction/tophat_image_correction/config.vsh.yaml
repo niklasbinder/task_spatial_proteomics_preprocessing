@@ -21,11 +21,7 @@ description: |
   larger than a cell and smaller than the background structure. In densely
   packed tissue, where positive cells form areas wider than the disk, part of
   the real signal is removed as background. Sweep `tophat_radius_um` to see
-  this per dataset.
-
-  Markers that form continuous sheets wider than a cell (collagen, vimentin,
-  smooth-muscle actin, vessels) can be listed in `tophat_structural_markers`;
-  they get the larger `tophat_structural_radius_um`.
+  this per dataset. All channels get the same radius.
 
   `background_percentile` of the shared contract is not used: a top-hat
   already removes any constant offset.
@@ -35,7 +31,7 @@ arguments:
     type: double
     direction: input
     required: false
-    default: 7.5
+    default: 10.0
     description: |
       Radius of the disk in micrometers. Used when the store states its
       physical scale (`micrometers_per_unit`).
@@ -43,25 +39,10 @@ arguments:
     type: integer
     direction: input
     required: false
-    default: 15
+    default: 20
     description: |
       Radius of the disk in pixels. Used only when the store does not state
       its physical scale; the metadata then records that pixels were used.
-  - name: --tophat_structural_markers
-    type: string
-    direction: input
-    required: false
-    description: |
-      Comma-separated marker names that get the structural radius instead.
-      Names that are not channels of the image are an error.
-  - name: --tophat_structural_radius_um
-    type: double
-    direction: input
-    required: false
-    default: 10.0
-    description: |
-      Radius in micrometers for the structural markers. Without a physical
-      scale the pixel radius is scaled by the same ratio.
 
 resources:
   - type: python_script
